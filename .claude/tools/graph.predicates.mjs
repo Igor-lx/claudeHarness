@@ -2112,7 +2112,8 @@ export const BAR_FORMS = {
   ],
   "P3-бис": ["жест без клавиатурного пути: `onTouchMove`, свайп, перетаскивание — признак «указатель» знает нажатия и наведение"],
   P4: [
-    "кнопка и ссылка с одной иконкой без подписи — признак видит кнопку, чьё содержимое начинается с иконки, а правила линта — ссылку без содержимого, поле без подписи, картинку без `alt` и фрейм без заголовка",
+    "кнопка и ссылка с одной иконкой без подписи — признак видит кнопку, чьё содержимое начинается с иконки, картинку без `alt` и поле без подписи, а правила линта — ссылку без содержимого, подпись без поля и фрейм без заголовка",
+    "поле с `id`, на который не ссылается ни одна подпись, и поле своим компонентом — признак считает `id` подписью через `htmlFor` и видит теги `input`, `select`, `textarea`",
   ],
   "P4-бис": [
     "состояние, выраженное стилем без слова в классе (`opacity` по условию), — признак видит слова `disabled`, `loading`, `busy`, `pending` в классе",
@@ -4877,6 +4878,24 @@ const codeSignalsOf = (file, text, own) => {
       if (!/\baria-label(?:ledby)?\b|\btitle\s*=/.test(m[1])) at("доступность", m.index, "button", "без имени");
     });
     each(/<img\b(?![^<>]*\balt\s*=)[^<>]*>/g, bare, (m) => at("доступность", m.index, "img", "без имени"));
+    // Поле без подписи: правило линта судит элемент `label`, а не поле, и
+    // поле, у которого подписи нет вовсе, не видит. `id` считается подписью
+    // через `htmlFor`. Свод второго захода задачи 1-бис, `600` `P4`.
+    each(/<(input|select|textarea)\b/g, bare, (m) => {
+      let end = m.index + m[0].length;
+      for (let depth = 0; end < bare.length; end += 1) {
+        const ch = bare[end];
+        if (ch === "{") depth += 1;
+        else if (ch === "}") depth -= 1;
+        else if (ch === ">" && depth === 0) break;
+      }
+      const attrs = plain.slice(m.index, end);
+      if (/\b(?:aria-label(?:ledby)?|id|title)\s*=/.test(attrs)) return;
+      if (/\btype\s*=\s*["'](?:hidden|submit|button)["']/.test(attrs)) return;
+      const before = bare.slice(0, m.index);
+      if (before.lastIndexOf("<label") > before.lastIndexOf("</label")) return;
+      at("доступность", m.index, m[1], "без имени");
+    });
     if (!/\bdisabled\s*=|\baria-disabled\b|\baria-busy\b/.test(plain))
       each(/className\s*=\s*\{?\s*[`"'][^`"'\n]*\b(?:disabled|loading|busy|pending)\b/g, plain, (m) =>
         at("доступность", m.index, "className", "состояние"),
@@ -6905,7 +6924,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const location = useHere();", ""],
   ["signalsSummary", "src/a.ts\nconsole.log(state);", "1:журнал"],
   ["signalsSummary", "src/a.ts\nperformance.mark(\"start\");", "1:измерение"],
-  ["signalsSummary", "src/a.tsx\nexport const T = () => <input placeholder=\"Search\" />;", "1:текст/в разметке"],
+  ["signalsSummary", "src/a.tsx\nexport const T = () => <input placeholder=\"Search\" />;", "1:доступность/без имени;1:текст/в разметке"],
   ["signalsSummary", "src/a.ts\nexport const label = price.toFixed(2);", "1:текст/формат"],
   ["signalsSummary", "src/a.ts\nexport const word = n === 1 ? \"item\" : \"items\";", "1:текст/множественное"],
   ["signalsSummary", "src/a.css\n.a { color: red !important; }", "1:стиль/важнее всех"],
@@ -6928,7 +6947,16 @@ export const PREDICATE_CASES = [
   // Пример на каждый вопрос модели: у этих пар его не было ни в одном тесте.
   ["signalsSummary", "src/a.tsx\nexport const Save = ({ onSave, label }: { onSave: () => void; label: string }) => <button onMouseDown={onSave}>{label}</button>;", "1:доступность/указатель"],
   ["signalsSummary", "src/a.tsx\nexport const Save = ({ label }: { label: string }) => <button className=\"save loading\">{label}</button>;", "1:доступность/состояние"],
-  ["signalsSummary", "src/a.tsx\nexport const Search = () => <input autoFocus />;", "1:доступность/фокус"],
+  ["signalsSummary", "src/a.tsx\nexport const Search = () => <input autoFocus />;", "1:доступность/без имени;1:доступность/фокус"],
+  // Поле без подписи и подписи поля: `600` `P4` второго захода задачи 1-бис.
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <select value={K} />;", "1:доступность/без имени"],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <textarea value={K} />;", "1:доступность/без имени"],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <input aria-labelledby={K} />;", ""],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <input id={K} />;", ""],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <input title={K} />;", ""],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <input type=\"hidden\" value={K} />;", ""],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <input type=\"submit\" value={K} />;", ""],
+  ["signalsSummary", "src/a.tsx\nexport const F = () => <input type=\"button\" value={K} />;", ""],
   ["signalsSummary", "src/a.ts\nexport const run = (source: string): unknown => eval(source);", "1:вставка/сторонний"],
   ["signalsSummary", "src/tests/a.test.ts\n// the fixture mirrors the reply of the server\nit(\"runs\", () => {\n  expect(run()).toBe(1);\n});", "1:комментарий"],
   ["signalsSummary", "src/tests/a.test.ts\nit(\"keys\", () => {\n  expect(key(a)).not.toBe(key(b));\n});", "2:тест/различие"],

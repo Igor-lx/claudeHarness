@@ -177,6 +177,33 @@ describe("словарь области", () => {
     expect(plainHits.filter((h) => h.sort === "гонка")).toEqual([]);
   });
 
+  // Поле без подписи не видит линт: правило подписи судит элемент `label`, а
+  // не поле. Свод второго захода задачи 1-бис, `600` `P4`.
+  it("поле ввода без подписи названо доступностью без имени; поле с подписью, `id`, внутри `label` и скрытое — нет", () => {
+    const text =
+      "export const Row = ({ done, toggle, title, setTitle }) => (\n" +
+      "  <li>\n" +
+      "    <input type=\"checkbox\" checked={done} onChange={toggle} />\n" +
+      "    <input aria-label={title} value={title} onChange={(event) => { setTitle(event.target.value); }} />\n" +
+      "    <input id=\"title\" value={title} />\n" +
+      "    <label>\n" +
+      "      <input type=\"checkbox\" checked={done} />\n" +
+      "    </label>\n" +
+      "    <input type=\"hidden\" value={title} />\n" +
+      "    <textarea value={title} onChange={(event) => { setTitle(event.target.value); }} />\n" +
+      "    <select value={title}><option>one</option></select>\n" +
+      "  </li>\n" +
+      ");\n";
+    const hits = vocabulary.signalsOf("src/a.tsx", text, { kind: "код", own: new Set() });
+    expect(
+      hits.filter((h) => h.sort === "доступность" && h.mark === "без имени").map((h) => [h.line, h.sample]),
+    ).toEqual([
+      [3, "input"],
+      [10, "textarea"],
+      [11, "select"],
+    ]);
+  });
+
   // Поиск пропускается и внутри `sh -c` и `eval`: исключение идёт вглубь.
   // Работник ревью `процесс.3` прочёл код `cat`.
   it("чтение файла кода оболочкой названо командой, поиск — нет", () => {
