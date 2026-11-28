@@ -3786,6 +3786,11 @@ const NAME_START = String.raw`(?<![\w$])(?<!(?:^|[^.])\.)`;
 /** Сеттер состояния — `setЧто-то(`; таймеры `setTimeout`, `setInterval` и
  * `setImmediate` записью состояния не являются, хотя пишутся так же. */
 const SETTER = "(?<![\\w$.])set(?!Timeout\\b|Interval\\b|Immediate\\b)[A-Z][\\w$]*\\s*\\(";
+/** Запись в состояние: сеттер, вызванный по месту либо отданный обработчику
+ * промиса ссылкой, `.then(setTitle)`. Промах второго захода задачи 1-бис. */
+const STATE_WRITE =
+  SETTER +
+  "|\\.\\s*(?:then|catch|finally)\\s*\\(\\s*set(?!Timeout\\b|Interval\\b|Immediate\\b)[A-Z][\\w$]*\\s*[,)]";
 /** Порог размера узла в строках кода: «компонент на сотни строк». */
 const SIZE_FROM = 300;
 /** Сколько мест, меняющих одно состояние, делают вопрос о переходах. */
@@ -4085,7 +4090,7 @@ const codeSignalsOf = (file, text, own) => {
     pending.length > 0 &&
     (shared.length > 0 ||
       new RegExp(
-        SETTER +
+        STATE_WRITE +
           "|\\bthis\\s*\\.\\s*setState\\s*\\(|\\.\\s*current\\s*=(?![=>])|\\bthis\\s*\\.\\s*[\\w$]+\\s*=(?![=>])|\\b(?:localStorage|sessionStorage)\\s*\\.\\s*(?:setItem|removeItem|clear)\\s*\\(",
       ).test(bare))
   ) {
@@ -4473,7 +4478,7 @@ const codeSignalsOf = (file, text, own) => {
   ].map((m) => m[1]);
   const writesRe = new RegExp(
     [
-      SETTER,
+      STATE_WRITE,
       "\\.\\s*(?:setItem|removeItem)\\s*\\(",
       "\\bthis\\s*\\.\\s*[\\w$]+\\s*(?:[-+*/%]|\\*\\*)?=(?!=)",
       "\\bdispatch\\s*\\(",
@@ -4561,7 +4566,7 @@ const codeSignalsOf = (file, text, own) => {
   // Шаги одного изменения: функция пишет и в своё состояние, и наружу, и
   // отказ второго шага оставляет первый (`E12`). Вложенные функции — не её
   // шаги. Промах свода пробы `2026-11-18`.
-  const stateWrite = new RegExp(SETTER + "|\\bdispatch\\s*\\(");
+  const stateWrite = new RegExp(STATE_WRITE + "|\\bdispatch\\s*\\(");
   const outsideWrite = new RegExp(
     [...WRITE_KINDS.map(([, re]) => re.source), WRITE_METHOD.source].join("|"),
     "i",

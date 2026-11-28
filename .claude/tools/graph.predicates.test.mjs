@@ -138,6 +138,45 @@ describe("словарь области", () => {
     ]);
   });
 
+  // Сеттер, отданный обработчику промиса ссылкой, пишет в состояние так же,
+  // как вызванный по месту. Свод второго захода задачи 1-бис, `583` `C9`.
+  it("сеттер ссылкой в обработчике промиса — запись: гонка и шаги встают; ссылка не на сеттер — нет", () => {
+    const text =
+      "export const useTitle = (client: { titleOf: (id: string) => Promise<string> }, id: string) => {\n" +
+      "  const [title, setTitle] = useState(\"\");\n" +
+      "  useEffect(() => {\n" +
+      "    void client.titleOf(id).then(setTitle);\n" +
+      "  }, [client, id]);\n" +
+      "  return title;\n" +
+      "};\n";
+    const hits = vocabulary.signalsOf("src/a.ts", text, { kind: "код", own: new Set() });
+    expect(hits.filter((h) => h.sort === "гонка").map((h) => [h.line, h.mark])).toEqual([
+      [4, "без отмены"],
+    ]);
+    const steps =
+      "export function remember(push: (t: string) => Promise<void>, setFailed: (e: unknown) => void, t: string) {\n" +
+      "  localStorage.setItem(\"last\", t);\n" +
+      "  push(t).catch(setFailed);\n" +
+      "}\n";
+    const stepHits = vocabulary.signalsOf("src/b.ts", steps, { kind: "код", own: new Set() });
+    expect(stepHits.filter((h) => h.sort === "шаги").map((h) => h.line)).toEqual([1]);
+    const answers =
+      "export function reload(load: () => Promise<string[]>, setRows: (r: string[]) => void): number {\n" +
+      "  void load().then(setRows);\n" +
+      "  return 1;\n" +
+      "}\n";
+    const answerHits = vocabulary.signalsOf("src/d.ts", answers, { kind: "код", own: new Set() });
+    expect(answerHits.filter((h) => h.sort === "команда").map((h) => h.line)).toEqual([1]);
+    const plain =
+      "export const useLater = (load: () => Promise<string>, report: (t: string) => void) => {\n" +
+      "  useEffect(() => {\n" +
+      "    void load().then(report).catch(setupFailed);\n" +
+      "  }, [load, report]);\n" +
+      "};\n";
+    const plainHits = vocabulary.signalsOf("src/c.ts", plain, { kind: "код", own: new Set() });
+    expect(plainHits.filter((h) => h.sort === "гонка")).toEqual([]);
+  });
+
   // Поиск пропускается и внутри `sh -c` и `eval`: исключение идёт вглубь.
   // Работник ревью `процесс.3` прочёл код `cat`.
   it("чтение файла кода оболочкой названо командой, поиск — нет", () => {
