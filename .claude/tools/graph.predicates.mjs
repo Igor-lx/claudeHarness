@@ -2785,11 +2785,16 @@ const barPastOf = (whatText) => {
   if (m === null) return { what: whatText ?? "", past: new Set(), bare: [] };
   const what = (whatText.slice(0, m.index) + whatText.slice(m.index + m[0].length)).trim();
   const past = new Set();
+  // Номер внутри причины — ссылка причины, а не строка без ответа: «мимо: П5 —
+  // тот же перехват, что П33». Выведено: замечание свода `свод.5` задачи 1-бис.
+  let heads = m[1];
   for (const g of m[1].matchAll(
     /((?:П[0-9]+\s*,\s*)*П[0-9]+)\s+[—–-]\s+(?!П?[0-9])(\S.*?)(?=[;,]\s*(?:мимо\s*:\s*)?(?:П[0-9]+\s*,\s*)*П[0-9]+\s+[—–-]\s|$)/g,
-  ))
+  )) {
     for (const n of citedIds(g[1], true)) past.add(n);
-  const bare = [...citedIds(m[1], true)].filter((n) => !past.has(n));
+    heads = heads.replace(g[0], g[1]);
+  }
+  const bare = [...citedIds(heads, true)].filter((n) => !past.has(n));
   return { what, past, bare };
 };
 
@@ -5685,6 +5690,11 @@ export const PREDICATE_CASES = [
   ],
   // Номер в «мимо:» без причины, диапазон в «мимо:» — не ответ.
   ["barRowSpotFault", "app/use.ts:3|флаг модуля; мимо: П4||П4=shared/loaded.ts", "в «мимо:» строка без причины: П4 — «мимо: П4 — почему не нарушение»"],
+  // Номер внутри причины — ссылка причины, а не строка без ответа; строка,
+  // о которой спрашивает критерий, названная только в причине, ответа не
+  // получает.
+  ["barRowSpotFault", "app/use.ts:3|флаг модуля; мимо: П4 — тот же сброс, что даёт П6||П4=shared/a.ts", ""],
+  ["barRowSpotFault", "app/use.ts:3|флаг модуля; мимо: П4 — тот же сброс, что даёт П6||П4=shared/a.ts;П6=shared/b.ts", "нашлось, а строки модели, о которых спрашивает критерий, без ответа: П6 (`shared/b.ts`) — адресом, в «ещё мест:» либо «мимо: П6 — почему не нарушение»"],
   [
     "barRowSpotFault",
     "app/use.ts:3|флаг модуля; мимо: П4–П5 — константы||П4=shared/a.ts",
