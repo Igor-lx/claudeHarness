@@ -1424,6 +1424,14 @@ describe("кандидаты перекрёстной сверки", () => {
     ).toEqual(["E7", "K3", "L4"]);
   });
 
+  // Ответ сети, отданный булевым `response.ok`: отказ сервера читается
+  // законным «нет». Промах свода задачи 1-бис `625`.
+  it("обращение в сеть спрашивает, чем отказ отличается от законного ответа", () => {
+    const rows = [{ sort: "внешнее", mark: "сеть" }];
+    expect(vocabulary.crossCandidatesOf("K4", { rows, live: live("E6", "K3") })).toEqual(["E6", "K3"]);
+    expect(vocabulary.crossCandidatesOf("E6", { rows, live: live("E7", "K4") })).toEqual(["E7", "K4"]);
+  });
+
   it("пометка строки выбирает и свой вопрос, и вопрос без пометки", () => {
     expect(
       vocabulary.crossCandidatesOf("K3", {

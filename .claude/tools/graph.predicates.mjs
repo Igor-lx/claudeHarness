@@ -1068,6 +1068,9 @@ export const BAR_SIGNALS = [
   // прочитанный проверкой `ok` и заменённый пустым, вопроса о стратегии не
   // будил. Выведено промахом пачки проб `2026-11-07`.
   { ids: ["E7"], sort: "внешнее", mark: "сеть", words: "предмет ходит в сеть, и в основании не названа стратегия на отказ: повтор, откат, показ и остановка либо громкое падение" },
+  // Статус ответа, отданный булевым либо пустым, сливает отказ сервера с
+  // законным ответом. Промах свода задачи 1-бис `625`.
+  { ids: ["E6"], sort: "внешнее", mark: "сеть", words: "предмет ходит в сеть, и в основании не сказано, чем зовущий отличит отказ сервера от законного ответа" },
   { ids: ["K5"], sort: "внешнее", mark: "хранилище", words: "предмет держит данные в хранилище, и в основании не сказано, что станет со старой формой записи" },
   // Конец жизни сохранённого: ключ, который пишет узел области, — кто его
   // снимает и снимаются ли с ним копии.
@@ -1841,7 +1844,7 @@ export const BAR_FORMS = {
     "смена ответа на краевом входе без стража по сравнению: `??`, `||`, `Math.max` — признак «страж» видит ранний выход по сравнению",
   ],
   E6: [
-    "ожидаемый и неожиданный отказ, смешанные в ответе значением без перехвата (`ok ? data : null`), — признаки видят перехват, бросок и пустоту либо `null` из перехвата",
+    "ожидаемый и неожиданный отказ не сетевого внешнего, смешанные в ответе значением без перехвата (`ok ? data : null`), — признаки видят перехват, бросок, пустоту либо `null` из перехвата и обращение в сеть, а у хранилища, разбора и стороннего пакета смешение без перехвата не видно",
     "отказ, различённый по тексту не через поле `message`, — признак текста отказа видит обращение к `.message` на месте",
   ],
   E7: [
@@ -2015,7 +2018,7 @@ export const BAR_FORMS = {
   K1: [UNSEEN.outside],
   K2: [
     UNSEEN.outside,
-    "проверка, рассыпанная по потребителям, у входа, не объявленного `unknown`, — признак видит место, где внешнее входит, и параметр типа `unknown`, а не любое место проверки",
+    "проверка, рассыпанная по потребителям, у входа, чей тип не называет `unknown`, — признак видит место, где внешнее входит, и параметр типа `unknown` либо формы неизвестного (подпись индекса, `Record`, `Map`, массив неизвестного), а не любое место проверки",
   ],
   K3: [
     UNSEEN.network,
@@ -3580,8 +3583,12 @@ const OUTSIDE_KINDS = [
   ["разбор", /\bJSON\s*\.\s*parse\s*\(/g],
   // Вход, объявленный неизвестным, — место, где неизвестное проверяют: две
   // такие проверки одного входа и есть проверка, рассыпанная по
-  // потребителям. Свод 3.5 прогона `2026-11-14` её не увидел.
-  ["неизвестное", /(?<!\bcatch\s*)[(,]\s*[\w$]+\s*\??\s*:\s*unknown\b/g],
+  // потребителям. Свод 3.5 прогона `2026-11-14` её не увидел; вход с формой
+  // неизвестного — промах свода задачи 1-бис `627`.
+  [
+    "неизвестное",
+    /(?<!\bcatch\s*)[(,]\s*[\w$]+\s*\??\s*:\s*(?:unknown\b|(?:Readonly\s*<\s*)?(?:Record|Map|ReadonlyMap|Array|ReadonlyArray)\s*<[^<>]*\bunknown\s*>|\{\s*(?:readonly\s+)?\[\s*[\w$]+\s*:\s*[\w$]+\s*\]\s*:\s*unknown\b)/g,
+  ],
   [
     "сообщение",
     /\bpostMessage\s*\(|\.\s*onmessage\b|\bnew\s+(?:BroadcastChannel|MessageChannel)\s*\(/g,
@@ -6681,6 +6688,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const data = JSON.parse(text);", "1:внешнее/разбор"],
   ["signalsSummary", "src/a.ts\nexport const inputLabel = (payload: unknown): string =>\n  typeof payload === \"string\" ? payload : \"\";", "1:внешнее/неизвестное"],
   ["signalsSummary", "src/a.ts\nexport const parsed = (text: string): unknown => text;", ""],
+  ["signalsSummary", "src/a.ts\nexport const a = (share: {\n  readonly [key: string]: unknown;\n}): number => Object.keys(share).length;\nexport const b = (share: Record<string, unknown>): number => Object.keys(share).length;\nexport const c = (share: Readonly<Record<string, unknown>>): number => Object.keys(share).length;\nexport const d = (rows: ReadonlyArray<unknown>): number => rows.length;\nexport const e = (rows: ReadonlyMap<string, unknown>): number => rows.size;\nexport const f = (rows: Map<string, unknown>): number => rows.size;\nexport const g = (rows: Array<unknown>): number => rows.length;", "1:внешнее/неизвестное;4:внешнее/неизвестное;5:внешнее/неизвестное;6:внешнее/неизвестное;7:внешнее/неизвестное;8:внешнее/неизвестное;9:внешнее/неизвестное"],
+  ["signalsSummary", "src/a.ts\nexport const total = (counts: Record<string, number>): number => Object.keys(counts).length;", ""],
   ["signalsSummary", "src/a.ts\nexport const f = ( payload ? :unknown): string => String(payload);", "1:внешнее/неизвестное"],
   ["signalsSummary", "src/a.ts\nexport const f = (): void => {\n  try {\n    g();\n  } catch(error: unknown) {\n    throw error;\n  }\n};", "5:бросок"],
   ["signalsSummary", "src/a.ts\nexport const f = (): void => {\n  try {\n    g();\n  } catch (error: unknown) {\n    throw error;\n  }\n};", "5:бросок"],
