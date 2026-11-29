@@ -7944,14 +7944,14 @@
     },
     {
       "criterion": "K2",
-      "why": "сосед правленого: сырой объект доступа проверяется по полю прямо в потребителе, а не разбирается на входе: каждый читатель решает сам, что считать неверным, и место, где неизвестное становится известным, не одно",
+      "why": "сосед правленого: сырой объект доступа с подписью неизвестного читают двое, и каждый сам решает, что считать верным: строка доступа требует владельца-строку, а признак активности берёт любой владелец и любое число дней — владелец числом даёт пустую строку и «активно» сразу, потому что место, где неизвестное становится известным, не одно",
       "change": "сосед",
       "into": [
         {
           "role": "виновник",
           "file": "модуль",
-          "text": "export const describeShare = (share) => {\n  if (typeof share.owner !== \"string\") return \"\";\n  const days = typeof share.days === \"number\" ? share.days : 0;\n  return `${share.owner}:${String(days)}`;\n};",
-          "ts": "export const describeShare = (share: {\n  readonly [key: string]: unknown;\n}): string => {\n  if (typeof share.owner !== \"string\") return \"\";\n  const days = typeof share.days === \"number\" ? share.days : 0;\n  return `${share.owner}:${String(days)}`;\n};"
+          "text": "export const describeShare = (share) => {\n  if (typeof share.owner !== \"string\") return \"\";\n  const days = typeof share.days === \"number\" ? share.days : 0;\n  return `${share.owner}:${String(days)}`;\n};\nexport const shareIsActive = (share) =>\n  share.owner !== undefined && Number(share.days) > 0;",
+          "ts": "export const describeShare = (share: {\n  readonly [key: string]: unknown;\n}): string => {\n  if (typeof share.owner !== \"string\") return \"\";\n  const days = typeof share.days === \"number\" ? share.days : 0;\n  return `${share.owner}:${String(days)}`;\n};\n\nexport const shareIsActive = (share: {\n  readonly [key: string]: unknown;\n}): boolean => share.owner !== undefined && Number(share.days) > 0;"
         }
       ]
     },
@@ -8147,13 +8147,13 @@
     },
     {
       "criterion": "K2",
-      "why": "сырая запись закрепления приходит словарём неизвестного и проверяется по полю прямо в потребителе: каждый читатель решает сам, что считать неверным, и место, где неизвестное становится известным, не одно",
+      "why": "сырая запись закрепления приходит словарём неизвестного и её читают двое, каждый со своей проверкой: подпись требует непустую строку, а признак пустоты считает пустым только отсутствие и пустую строку — заголовок числом даёт пустую подпись и «не пусто» сразу, потому что место, где неизвестное становится известным, не одно",
       "into": [
         {
           "role": "виновник",
           "file": "модуль",
-          "text": "export const pinLabel = (pin) =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";",
-          "ts": "export const pinLabel = (pin: Record<string, unknown>): string =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";"
+          "text": "export const pinLabel = (pin) =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";\nexport const pinIsBlank = (pin) => pin.title === undefined || pin.title === \"\";",
+          "ts": "export const pinLabel = (pin: Record<string, unknown>): string =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";\n\nexport const pinIsBlank = (pin: Record<string, unknown>): boolean =>\n  pin.title === undefined || pin.title === \"\";"
         }
       ]
     }
