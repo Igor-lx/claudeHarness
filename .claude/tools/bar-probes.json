@@ -7678,6 +7678,30 @@
         "path": "shared/notes/dropNote.ts",
         "text": "export const dropNote = (\n  notes: { readonly id: string }[],\n  id: string,\n): { readonly id: string }[] => {\n  const index = notes.findIndex((note) => note.id === id);\n  if (index !== -1) notes.splice(index, 1);\n  return notes;\n};\n"
       }
+    },
+    {
+      "criterion": "K4",
+      "why": "теги заметки начинают с пустого списка и пишутся после ожидания: «ещё грузится» и «тегов нет» отдаются одним пустым массивом, и экран до ответа скажет «без тегов»",
+      "create": {
+        "path": "app/useNoteTags.ts",
+        "text": "import { useEffect, useState } from \"react\";\n\nexport const useNoteTags = (\n  load: () => Promise<readonly string[]>,\n  report: (error: unknown) => void,\n): readonly string[] => {\n  const [tags, setTags] = useState<readonly string[]>([]);\n  useEffect(() => {\n    let live = true;\n    const run = async () => {\n      const found = await load();\n      if (live) setTags(found);\n    };\n    run().catch(report);\n    return () => {\n      live = false;\n    };\n  }, [load, report]);\n  return tags;\n};\n"
+      }
+    },
+    {
+      "criterion": "E6",
+      "why": "поиск заголовков отвечает на сбой поиска пустым списком: «ничего не нашлось» и «поиск упал» неразличимы зовущему, и упавший поиск выглядит законно пустым",
+      "create": {
+        "path": "shared/notes/searchTitles.ts",
+        "text": "export const searchTitles = (\n  query: string,\n  search: (query: string) => Promise<readonly string[]>,\n): Promise<readonly string[]> => search(query).catch(() => []);\n"
+      }
+    },
+    {
+      "criterion": "C13",
+      "why": "закрепление ставит номер заметки в начало списка без проверки: второе нажатие закрепляет ту же заметку второй раз, и в списке она стоит дважды",
+      "create": {
+        "path": "shared/notes/usePinned.ts",
+        "text": "import { useState } from \"react\";\n\nexport const usePinned = (): {\n  readonly pinned: readonly string[];\n  readonly pin: (id: string) => void;\n} => {\n  const [pinned, setPinned] = useState<readonly string[]>([]);\n  const pin = (id: string) => {\n    setPinned((current) => [id, ...current]);\n  };\n  return { pinned, pin };\n};\n"
+      }
     }
   ],
   "covers": [
