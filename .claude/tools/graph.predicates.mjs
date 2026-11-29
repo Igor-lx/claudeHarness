@@ -747,6 +747,7 @@ export const MODEL_LEVEL = {
   сквозь: "узел",
   кэш: "узел",
   пустота: "узел",
+  добавление: "узел",
   полёт: "узел",
   замыкание: "единица",
   проход: "единица",
@@ -1150,7 +1151,13 @@ export const BAR_SIGNALS = [
   { ids: ["C3"], sort: "кэш", words: "контейнер модуля растёт и не чистится, и в основании не названо правило вытеснения" },
   // Пустота в типе значения контейнера: «нет записи» и «записано пусто»
   // отвечают одним `undefined`. Промах свода пробы `2026-11-18`, посадка `K4`.
-  { ids: ["K4"], sort: "пустота", words: "«нет записи» и «записано пусто» отдаются одним значением — пустотой в типе значения контейнера либо пустым умолчанием на поиске, — и в основании не сказано, чем «ещё не пришло» отличается от «пусто»" },
+  { ids: ["K4"], sort: "пустота", words: "«нет записи» и «записано пусто» отдаются одним значением — пустотой в типе значения контейнера, пустым умолчанием на поиске, пустым началом загружаемого состояния либо пустотой из перехвата, — и в основании не сказано, чем «ещё не пришло» и «упало» отличаются от «пусто»" },
+  // Отказ, отданный пустотой: «пусто» и «сбой» неразличимы зовущему.
+  // Промах свода задачи 1-бис `585`.
+  { ids: ["E6"], sort: "пустота", mark: "отказ", words: "перехват отвечает на отказ пустотой, и в основании не сказано, как зовущий отличит сбой от законно пустого ответа" },
+  // Дописывание без проверки наличия: повтор кладёт то же второй раз.
+  // Промах свода задачи 1-бис `599`.
+  { ids: ["C13"], sort: "добавление", words: "пришедшее входом дописывают в коллекцию без проверки, что такое уже есть, и в основании не сказано, что даст второй вызов с тем же" },
   // Формы, которых держатели не видели: промахи свода пробы `2026-11-19`.
   { ids: ["F3"], sort: "замыкание", words: "долгоживущий обработчик берёт поле захваченного объекта, и в основании не сказано, почему замыкание держит весь объект" },
   { ids: ["M1", "M2"], sort: "проход", words: "ссылка служит флагом первого прохода, и в основании не сказано, что при повторном монтаже" },
@@ -1782,7 +1789,7 @@ export const BAR_FORMS = {
   ],
   C13: [
     "повтор операции, которая пишет через свою обёртку, сеттер либо `dispatch`, — признак записи видит запросы с методом записи, `axios` и хранилище",
-    "двойное нажатие и двойная доставка события — повтор есть свойство вызова, а не строки, и признака у него нет",
+    "двойная доставка у операции, которая не дописывает в коллекцию: счётчик, переключатель, запрос без ключа повтора — повтор есть свойство вызова, а не строки; признак «добавление» видит дописывание пришедшего входом распаковкой и `concat` без проверки наличия, а `push` в коллекцию, заведённую в той же функции, — нет",
   ],
   C14: [
     "потребитель правит чужое состояние напрямую либо две синхронизации догоняют друг друга — модель называет писателей ключа хранилища и правку взятого импортом, а встречные записи двух узлов не связывает",
@@ -1834,7 +1841,7 @@ export const BAR_FORMS = {
     "смена ответа на краевом входе без стража по сравнению: `??`, `||`, `Math.max` — признак «страж» видит ранний выход по сравнению",
   ],
   E6: [
-    "ожидаемый и неожиданный отказ, смешанные в ответе значением (`null` на «не найдено» и на сбой), — признаки видят перехват и бросок",
+    "ожидаемый и неожиданный отказ, смешанные в ответе значением без перехвата (`ok ? data : null`), — признаки видят перехват, бросок и пустоту либо `null` из перехвата",
     "отказ, различённый по тексту не через поле `message`, — признак текста отказа видит обращение к `.message` на месте",
   ],
   E7: [
@@ -2016,7 +2023,7 @@ export const BAR_FORMS = {
   ],
   K4: [
     UNSEEN.network,
-    "«ещё не пришло» и «пусто», смешанные не на поиске: умолчание поля (`data?.tags ?? []`), умолчание при разборе (`{ tags = [] }`), пустой ответ из перехвата отказа — признак пустоты видит пустоту в типе значения `Map`, `WeakMap` и `Record` и пустое умолчание после `get`, `getItem` и выборки по ключу; поиск `find` и `at` — нет",
+    "«ещё не пришло» и «пусто», смешанные не на поиске и не в состоянии: умолчание поля (`data?.tags ?? []`), умолчание при разборе (`{ tags = [] }`), пустой ответ по проверке `ok` без перехвата — признак пустоты видит пустоту в типе значения `Map`, `WeakMap` и `Record`, пустое умолчание после `get`, `getItem` и выборки по ключу, пустое начало хука состояния, записанного после ожидания либо из обработчика промиса, и пустоту либо `null` из перехвата; поиск `find` и `at` и хранилище состояния вне хука — нет",
   ],
   K5: [
     "хранилище через библиотеку-обёртку либо свою обёртку — образец знает `localStorage`, `sessionStorage`, `indexedDB`, `caches` и cookie",
@@ -4724,6 +4731,81 @@ const codeSignalsOf = (file, text, own) => {
     bare,
     (m) => at("пустота", m.index, m[0].replace(/\s+/g, " "), "умолчание"),
   );
+  // Пустота как начало загрузки и как ответ на отказ (`K4`, `E6`): состояние,
+  // заведённое пустым и записанное из обработчика промиса либо после
+  // ожидания, отвечает «пусто» и до ответа; пустота из перехвата — и на
+  // отказ. Промах свода задачи 1-бис `585`.
+  const EMPTY_VALUE = "\\[\\s*\\]|\\{\\s*\\}|\"\"|''|``";
+  const callRanges = (re) =>
+    [...bare.matchAll(re)]
+      .map((m) => [m.index, closeOf(bare, m.index + m[0].length - 1)])
+      .filter(([, to]) => to > 0);
+  const settledRanges = callRanges(/\.\s*(?:then|catch|finally)\s*\(/g);
+  const firstAwait = bare.search(/\bawait\b/);
+  each(
+    new RegExp(
+      "\\bconst\\s*\\[\\s*[\\w$]+\\s*,\\s*(set[A-Z][\\w$]*)\\s*\\]\\s*=\\s*(?:React\\s*\\.\\s*)?useState\\s*(?:<[^>\\n]*>)?\\s*\\(\\s*(?:" +
+        EMPTY_VALUE +
+        ")\\s*\\)",
+      "g",
+    ),
+    bare,
+    (m) => {
+      const after = m.index + m[0].length;
+      const late = [...bare.matchAll(new RegExp("(?<![\\w$.])" + escapeRe(m[1]) + "(?![\\w$])", "g"))].some(
+        (c) =>
+          c.index >= after &&
+          ((firstAwait >= 0 && c.index > firstAwait) ||
+            settledRanges.some(([from, to]) => c.index > from && c.index < to)),
+      );
+      if (late) at("пустота", m.index, m[0].replace(/\s+/g, " "), "начало");
+    },
+  );
+  const failRanges = [
+    ...callRanges(/\.\s*catch\s*\(/g),
+    ...callRanges(/\bcatch\s*(?:\([^()]*\)\s*)?\{/g),
+  ];
+  const FAIL_VALUE = EMPTY_VALUE + "|null\\b|undefined\\b";
+  const failEmpty = new RegExp(
+    "(?<![\\w$.])set[A-Z][\\w$]*\\s*\\(\\s*(?:" +
+      FAIL_VALUE +
+      ")\\s*\\)|\\breturn\\s+(?:" +
+      FAIL_VALUE +
+      ")|=>\\s*(?:\\[\\s*\\]|\"\"|''|``|null\\b|undefined\\b|\\(\\s*\\{\\s*\\}\\s*\\))",
+    "g",
+  );
+  for (const [from, to] of failRanges)
+    for (const m of bare.slice(from, to).matchAll(failEmpty))
+      at("пустота", from + m.index, m[0].replace(/\s+/g, " "), "отказ");
+  // Дописывание пришедшего входом без проверки наличия (`C13`): второй вызов с
+  // тем же кладёт его второй раз. Промах свода задачи 1-бис `599`.
+  {
+    const spanOf = topSpansOf(bare);
+    const MEMBERSHIP = /\.\s*(?:includes|some|indexOf|lastIndexOf|find|findIndex|has|filter)\s*\(|\bnew\s+Set\s*\(/;
+    const inputsOf = (code) => {
+      const names = new Set();
+      for (const m of code.matchAll(/\(([^()]*)\)\s*(?::\s*[^=;{}()]+)?=>|(?<![\w$.])([\w$]+)\s*=>|\bfunction\s*[\w$]*\s*\(([^()]*)\)/g))
+        for (const part of (m[1] ?? m[3] ?? m[2]).split(","))
+          for (const name of [/^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)/.exec(part)?.[1]])
+            if (name !== undefined) names.add(name);
+      return names;
+    };
+    const seen = new Set();
+    each(
+      /\[\s*\.\.\.\s*([\w$]+)\s*,\s*(?=[^\s\]])|,\s*\.\.\.\s*([\w$]+)\s*\]|(?<![\w$.])([\w$]+)\s*\.\s*concat\s*\(/g,
+      bare,
+      (m) => {
+        const name = m[1] ?? m[2] ?? m[3];
+        const from = spanOf(m.index);
+        const span = bare.slice(from, topSpanEnd(bare, from));
+        if (MEMBERSHIP.test(span) || !inputsOf(span).has(name)) return;
+        const where = m.index + m[0].indexOf(name);
+        if (seen.has(where)) return;
+        seen.add(where);
+        at("добавление", where, name);
+      },
+    );
+  }
   // Команда ждёт работу, пришедшую входом, и не знает, идёт ли уже такая же:
   // второй вызов до ответа первого повторяет операцию (`L3`). Признак записи
   // видит сеть и хранилище, а не вход. Промах свода задачи 1-бис `551`.
@@ -6570,8 +6652,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const url = import.meta.env.VITE_API_URL;", "1:внешнее/окружение"],
   ["signalsSummary", "src/a.ts\nconst items = [\"x\", \"y\"];\nexport const pairs = () => items.map((a) => items.map((b) => a + b));", "2:рост/та же коллекция"],
   ["signalsSummary", "src/a.ts\nconst items = [\"x\", \"y\"];\nconst other = [\"z\"];\nexport const pairs = () => items.map((a) => other.map((b) => a + b));", ""],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);", "2:рост/без предела"],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x].slice(1));", ""],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);", "2:рост/без предела;2:добавление"],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x].slice(1));", "2:добавление"],
   ["signalsSummary", "src/a.ts\nconst seen = new Map();\nexport const remember = (k, v) => seen.set(k, v);\nexport const forget = (k) => seen.delete(k);", ""],
   ["signalsSummary", "src/a.ts\nuseEffect(() => a(), [x]);\nuseEffect(() => b(), [y]);", "1:порядок"],
   ["signalsSummary", "src/a.ts\nuseEffect(() => a(), [x]);", ""],
@@ -6674,7 +6756,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const a = (e: Error) => e.message === \"Archive refused\";\nexport const b = (e: Error) => e.message != \"Gone\";\nexport const c = (e: Error) => e.message.includes(\"refused\");\nexport const d = (e: Error) => e.message.startsWith(\"No\");\nexport const f = (e: Error) => e.message.match(/no/);", "1:текст отказа;2:текст отказа;3:текст отказа;4:текст отказа;5:текст отказа"],
   ["signalsSummary", "src/a.ts\nexport const text = (e: Error) => e.message;\nexport const log = (e: Error) => report(e.message);", ""],
   // Шаги одного изменения и сортировка ради крайнего: промахи свода пробы `2026-11-18`, `E12` и `G1`.
-  ["signalsSummary", "src/a.ts\nexport const useAdd = () => {\n  const add = async (title: string) => {\n    setTitles((c) => [...c, title]);\n    await fetch(\"/notes\", { method: \"POST\", body: title });\n  };\n  return add;\n};", "4:внешнее/сеть;4:запись/сеть;4:гонка/без отмены;2:шаги"],
+  ["signalsSummary", "src/a.ts\nexport const useAdd = () => {\n  const add = async (title: string) => {\n    setTitles((c) => [...c, title]);\n    await fetch(\"/notes\", { method: \"POST\", body: title });\n  };\n  return add;\n};", "4:внешнее/сеть;4:запись/сеть;4:гонка/без отмены;2:шаги;3:добавление"],
   ["signalsSummary", "src/a.ts\nexport function keep(item: string) {\n  dispatch({ type: \"kept\", item });\n  localStorage.setItem(\"kept\", item);\n}", "3:внешнее/хранилище;3:запись/хранилище;1:шаги"],
   ["signalsSummary", "src/a.ts\nexport function save(item: string) {\n  const later = function () {\n    setItem(item);\n  };\n  localStorage.setItem(\"k\", item);\n  return later;\n}", "5:внешнее/хранилище;5:запись/хранилище;1:команда"],
   ["signalsSummary", "src/a.ts\nexport const load = async () => {\n  setBusy(\"yes\");\n  return fetch(\"/notes\");\n};", "3:внешнее/сеть;1:команда"],
@@ -6683,6 +6765,24 @@ export const PREDICATE_CASES = [
   // Пустота в типе значения контейнера (`K4`): промах свода пробы `2026-11-18`.
   ["signalsSummary", "src/a.ts\nexport const titles = new Map<string, string | undefined>();\nexport type Seen = Record<string, number | null>;\nexport type Held = WeakMap<object, Date | undefined>;", "1:пустота;2:пустота;3:пустота"],
   ["signalsSummary", "src/a.ts\nexport const titles = new Map<string, string>();\nexport type Pick = (x: string | undefined) => void;", ""],
+  // Пустое начало загружаемого состояния и пустота из перехвата (`K4`, `E6`):
+  // промах свода задачи 1-бис `585`.
+  ["signalsSummary", "src/a.ts\nexport const useIds = (load) => {\n  const [ids, setIds] = useState([]);\n  useEffect(() => {\n    load().then(setIds).catch(() => setIds([]));\n  }, [load]);\n  return ids;\n};", "4:гонка/без отмены;4:гонка/без отмены;2:пустота/начало;4:пустота/отказ"],
+  ["signalsSummary", "src/a.ts\nexport const useRows = () => {\n  const [rows, setRows] = useState({});\n  const go = async () => {\n    const got = await get();\n    setRows(got);\n  };\n  return [rows, go];\n};", "4:гонка/без отмены;2:пустота/начало"],
+  ["signalsSummary", "src/a.ts\nexport const useText = (read) => {\n  const [text, setText] = useState(\"\");\n  read().finally(() => setText(\"x\"));\n  return text;\n};", "3:гонка/без отмены;2:пустота/начало"],
+  ["signalsSummary", "src/a.ts\nexport const useIds = (load) => {\n  const [ids, setIds] = useState([]);\n  load().then(setIds);\n  return ids;\n};", "3:гонка/без отмены;2:пустота/начало"],
+  ["signalsSummary", "src/a.ts\nexport const useIds = (load, cached) => {\n  const [ids, setIds] = useState([]);\n  load().catch(() => setIds(cached));\n  return ids;\n};", "3:гонка/без отмены;2:пустота/начало"],
+  ["signalsSummary", "src/a.ts\nexport const useN = () => {\n  const [n, setN] = useState([]);\n  const click = () => setN([1]);\n  return [n, click];\n};", ""],
+  ["signalsSummary", "src/a.ts\nexport async function load() {\n  try {\n    return await get();\n  } catch {\n    return null;\n  }\n}\nexport const b = (p) => p.catch(() => undefined);\nexport const c = (p) => p.catch(() => ({}));\nexport const d = (p) => p.catch((e) => { report(e); setRows(undefined); });", "3:гонка/без отмены;8:гонка/без отмены;9:гонка/без отмены;10:гонка/без отмены;8:пустота/отказ;9:пустота/отказ;10:пустота/отказ;5:пустота/отказ"],
+  ["signalsSummary", "src/a.ts\nexport const f = (p: Promise<void>) => p.catch(() => {});\nexport const g = (p) => p.catch((e) => { throw e; });", "2:бросок"],
+  // Дописывание пришедшего входом без проверки наличия (`C13`): промах
+  // свода задачи 1-бис `599`.
+  ["signalsSummary", "src/a.ts\nexport const withTag = (tags: readonly string[], tag: string): string[] => [...tags, tag];", "1:добавление"],
+  ["signalsSummary", "src/a.ts\nexport const first = (notes: string[], note: string) => [note, ...notes];", "1:добавление"],
+  ["signalsSummary", "src/a.ts\nexport const more = tags => tags.concat(\"x\");", "1:добавление"],
+  ["signalsSummary", "src/a.ts\nexport function add(list: string[], item: string) {\n  return [...list, item];\n}", "2:добавление"],
+  ["signalsSummary", "src/a.ts\nexport const all = () => {\n  const out = [0];\n  return [...out, 1];\n};", ""],
+  ["signalsSummary", "src/a.ts\nexport const a0 = (t0: string[], x: string) => (t0.includes(x) ? t0 : [...t0, x]);\nexport const a1 = (t1: string[], x: string) => (t1.some((y) => y === x) ? t1 : [...t1, x]);\nexport const a2 = (t2: string[], x: string) => (t2.indexOf(x) >= 0 ? t2 : [...t2, x]);\nexport const a3 = (t3: string[], x: string) => (t3.lastIndexOf(x) >= 0 ? t3 : [...t3, x]);\nexport const a4 = (t4: string[], x: string) => (t4.find((y) => y === x) ? t4 : [...t4, x]);\nexport const a5 = (t5: string[], x: string) => (t5.findIndex((y) => y === x) >= 0 ? t5 : [...t5, x]);\nexport const g = (tg: string[], x: string, s: Set<string>) => (s.has(x) ? tg : [...tg, x]);\nexport const h = (th: string[], x: string) => (th.filter((y) => y === x).length > 0 ? th : [...th, x]);\nexport const k = (tk: string[], x: string) => [...new Set([...tk, x])];", ""],
   // Формы, которых держатели не видели: промахи свода пробы `2026-11-19`.
   // Тип ответа со стрелкой либо литералом объекта не обрывает разбор тела.
   ["signalsSummary", "src/a.ts\nexport const w = (snapshot: P): (() => string) => {\n  const f = () => String(snapshot.savedAt);\n  return f;\n};", "1:целое"],
@@ -6739,12 +6839,12 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const a = items.map((x) => ids.find((y) => y === x.id));\nexport const b = items.map((x) => ids.findIndex((y) => y === x.id));\nexport const c = items.map((x) => ids.some((y) => y === x.id));", "1:поиск;2:поиск;3:поиск"],
   ["signalsSummary", "src/a.ts\nfor (let x of items) {\n  if (items.includes(x)) hits.push(x);\n}", "2:поиск;2:рост/та же коллекция"],
   ["signalsSummary", "src/a.ts\nfor (var x of items) {\n  if (items.includes(x)) hits.push(x);\n}", "2:поиск;2:рост/та же коллекция"],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useReducer(append, []);\nexport const add = (x) => setLog((prev) => [...prev, x]);", "2:рост/без предела"],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => prev.concat(x));", "2:рост/без предела"],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const prune = () => setLog((prev) => prev.filter(keep));", ""],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const drop = () => setLog((prev) => { prev.splice(start, count); return prev; });", ""],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const clear = () => setLog([]);", ""],
-  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const cap = (x) => setLog((prev) => (prev.length > limit ? prev : [...prev, x]));", ""],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useReducer(append, []);\nexport const add = (x) => setLog((prev) => [...prev, x]);", "2:рост/без предела;2:добавление"],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => prev.concat(x));", "2:рост/без предела;2:добавление"],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const prune = () => setLog((prev) => prev.filter(keep));", "2:добавление"],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const drop = () => setLog((prev) => { prev.splice(start, count); return prev; });", "2:добавление"],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const clear = () => setLog([]);", "2:добавление"],
+  ["signalsSummary", "src/a.tsx\nconst [log, setLog] = useState([]);\nexport const add = (x) => setLog((prev) => [...prev, x]);\nexport const cap = (x) => setLog((prev) => (prev.length > limit ? prev : [...prev, x]));", "2:добавление;3:добавление"],
   ["signalsSummary", "src/a.tsx\nconst [open, setOpen] = useState(false);\nconst [shown, setShown] = useState(true);\nuse(open, shown);", "1:имя/булево;2:имя/булево"],
   ["signalsSummary", "src/a.ts\nconst open = false;\nvar shown = true;\nlet busy = true;\nuse(open, shown, busy);", "1:имя/булево;2:имя/булево;3:имя/булево"],
   ["signalsSummary", "src/a.ts\nlet cfg = load();\nvar tmp = load();\nuse(cfg, tmp);", "1:имя/сокращение;2:имя/сокращение"],
