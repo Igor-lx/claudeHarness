@@ -2867,6 +2867,38 @@ describe("правила мастерской и метод плана назы�
   });
 });
 
+// Набор идёт на испытательной посадке, а итог его пишут коммиту мастерской.
+// Посадка, не обновлённая после правки полки, гоняет прежнее дерево: полный
+// набор дал `2631` из `2632` на дереве, где посадка с текущей полкой краснела
+// сверкой путей, — todo называл файлы мастерской в кавычках.
+describe("испытательная посадка в шаге с полкой мастерской", () => {
+  const marker = gitPathOf(ROOT, SEAT_MARKER);
+  const shelfAt = fs.existsSync(marker) ? fs.readFileSync(marker, "utf8").trim() : "";
+  // Копия посадки без своего `.git` — песочница мутаций — правит файлы сама.
+  const has = shelfAt !== "" && fs.existsSync(path.join(ROOT, ".git")) && fs.existsSync(path.join(shelfAt, "seat", "map.json"));
+  it.skipIf(!has)("каждый файл полки лежит в посадке тем же, и лишних нет", () => {
+    const own = JSON.parse(fs.readFileSync(path.join(shelfAt, "seat", "map.json"), "utf8")).projectOwnedInsideHarness ?? [];
+    const listOf = (root) => {
+      const out = [];
+      (function walk(rel) {
+        for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+          const r = rel === "" ? e.name : rel + "/" + e.name;
+          if (own.some((one) => r === one || r.startsWith(one + "/"))) continue;
+          if (e.isDirectory()) walk(r);
+          else out.push(r);
+        }
+      })("");
+      return out.sort();
+    };
+    const shelf = listOf(shelfAt);
+    const seated = new Set(listOf(SHELF));
+    expect(shelf.length).toBeGreaterThan(100);
+    const apart = shelf.filter((r) => !seated.has(r) || !fs.readFileSync(path.join(shelfAt, r)).equals(fs.readFileSync(path.join(SHELF, r))));
+    const extra = [...seated].filter((r) => !shelf.includes(r));
+    expect([...apart, ...extra], "посадка отстала от полки — обновить: node .claude/tools/graph.mjs seat <папка>").toEqual([]);
+  });
+});
+
 // README мастерской переписывают проверенную связку прозой для человека:
 // подъём связки в семени обязан поднять и их. Мастерскую испытательная
 // посадка знает по своей метке — в ней путь полки, с которой посажена.
