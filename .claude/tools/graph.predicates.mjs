@@ -1805,7 +1805,7 @@ export const BAR_FORMS = {
     "ослабление в файле (`@ts-nocheck`) — его спрашивает признак обхода (`D2`)",
   ],
   D2: [
-    "приведение угловыми скобками (`<Foo>value`) и к имени типа со строчной буквы — признак видит `as` с именем типа с заглавной буквы и примитивы, «любое» и утверждение «не пусто», а правила линта — «любое», утверждение ненулевого и гашение проверки комментарием",
+    "приведение угловыми скобками (`<Foo>value`) и к имени типа со строчной буквы — признак видит `as` с именем типа с заглавной буквы, примитивы и тип, записанный на месте, — объект, кортеж, `readonly`, `typeof`, `keyof`, скобки, литерал, — «любое» и утверждение «не пусто», а правила линта — «любое», утверждение ненулевого и гашение проверки комментарием",
     "причина в той же строке, которая обхода не объясняет, — признак видит, есть ли в строке комментарий, а не что в нём сказано",
     "подавление проверки (`@ts-ignore`, `@ts-expect-error`) без причины — признак видит подавление, а причину у директивы не спрашивает",
     "охранная функция типа (`x is T`), которая не проверяет утверждаемое, — признак и правила линта видят явный обход, а ложное сужение — нет",
@@ -4054,7 +4054,7 @@ const codeSignalsOf = (file, text, own) => {
   };
   each(/:\s*any\b|\bas\s+any\b|<any>/g, bare, (m) => bypass(m, "любое"));
   each(
-    /\bas\s+(?:unknown\s+as\s+)?(?:[A-Z_$][\w$.]*|string|number|boolean|object|never|bigint|symbol)\b/g,
+    /\bas\s+(?:unknown\s+as\s+)?(?:(?:[A-Z_$][\w$.]*|string|number|boolean|object|never|bigint|symbol|readonly|typeof|keyof)\b|[{[("'`])/g,
     bare,
     (m) => {
     const row = bareLines[bareLineAt(m.index) - 1] ?? "";
@@ -6864,6 +6864,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nsetTimeout(a, delay);\nsetTimeout(b, delay);\nsetTimeout(c, delay);\nsetInterval(a, delay);\nsetInterval(b, delay);\nsetInterval(c, delay);\nsetImmediate(a, delay);\nsetImmediate(b, delay);\nsetImmediate(c, delay);", ""],
   ["signalsSummary", "src/a.ts\nexport const a = read() as any; // the reader is untyped\nexport const b = <any>read(); // the reader is untyped", "1:обход/любое;2:обход/любое"],
   ["signalsSummary", "src/a.ts\nexport const v0 = read() as string; // the reader is untyped\nexport const v1 = read() as number; // the reader is untyped\nexport const v2 = read() as boolean; // the reader is untyped\nexport const v3 = read() as object; // the reader is untyped\nexport const v4 = read() as never; // the reader is untyped\nexport const v5 = read() as bigint; // the reader is untyped\nexport const v6 = read() as symbol; // the reader is untyped", "1:обход/приведение;2:обход/приведение;3:обход/приведение;4:обход/приведение;5:обход/приведение;6:обход/приведение;7:обход/приведение"],
+  ["signalsSummary", "src/a.ts\nexport const v0 = read() as { readonly id: string }; // the reader is untyped\nexport const v1 = read() as [string, number]; // the reader is untyped\nexport const v2 = read() as readonly string[]; // the reader is untyped\nexport const v3 = read() as typeof fallback; // the reader is untyped\nexport const v4 = read() as keyof Shape; // the reader is untyped\nexport const v5 = read() as (A | B); // the reader is untyped\nexport const v6 = read() as \"on\"; // the reader is untyped", "1:обход/приведение;2:обход/приведение;3:обход/приведение;4:обход/приведение;5:обход/приведение;6:обход/приведение;7:обход/приведение"],
+  ["signalsSummary", "src/a.ts\nexport const MODES = [\"on\", \"off\"] as const;", ""],
   ["signalsSummary", "src/a.ts\nimport { a as Thing } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\nexport { a as Thing } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\n/* @ts-ignore */\ngo();\n// @ts-expect-error\ngo();\n// @ts-nocheck\ngo();\n// eslint-disable-next-line no-console\ngo();", "1:обход/подавление;3:обход/подавление;5:обход/подавление;7:обход/подавление;1:комментарий;3:комментарий;5:комментарий;7:комментарий"],
