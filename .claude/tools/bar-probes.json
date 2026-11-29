@@ -8132,6 +8132,30 @@
         "shared/notes/listSnippet.ts",
         "app/NotePreview.tsx"
       ]
+    },
+    {
+      "criterion": "E6",
+      "why": "текст черновика с сервера берётся проверкой ok, а отказ отдаётся пустой строкой: сбой сервера неотличим от пустого черновика, редактор открывается пустым, и сохранение затирает текст на сервере",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const draftTextOf = async (url) => {\n  const reply = await fetch(url);\n  return reply.ok ? reply.text() : \"\";\n};",
+          "ts": "export const draftTextOf = async (url: string): Promise<string> => {\n  const reply = await fetch(url);\n  return reply.ok ? reply.text() : \"\";\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "K2",
+      "why": "сырая запись закрепления приходит словарём неизвестного и проверяется по полю прямо в потребителе: каждый читатель решает сам, что считать неверным, и место, где неизвестное становится известным, не одно",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const pinLabel = (pin) =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";",
+          "ts": "export const pinLabel = (pin: Record<string, unknown>): string =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";"
+        }
+      ]
     }
   ],
   "covers": [
