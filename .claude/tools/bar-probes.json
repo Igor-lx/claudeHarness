@@ -7989,8 +7989,8 @@
         {
           "role": "виновник",
           "file": "разметка",
-          "text": "import { createContext, useContext } from \"react\";\nimport { useTranslation } from \"react-i18next\";\nconst ReadOnlyContext = createContext(false);\nfunction FooterActions() {\n  const readOnly = useContext(ReadOnlyContext);\n  const { t } = useTranslation();\n  return readOnly ? null : <button type=\"button\">{t(\"form.save\")}</button>;\n}\nexport function NoteFooter({ readOnly }) {\n  return (\n    <ReadOnlyContext value={readOnly}>\n      <FooterActions />\n    </ReadOnlyContext>\n  );\n}",
-          "ts": "import { createContext, useContext } from \"react\";\nimport { useTranslation } from \"react-i18next\";\n\nconst ReadOnlyContext = createContext(false);\n\nfunction FooterActions() {\n  const readOnly = useContext(ReadOnlyContext);\n  const { t } = useTranslation();\n  return readOnly ? null : <button type=\"button\">{t(\"form.save\")}</button>;\n}\n\nexport function NoteFooter({ readOnly }: { readonly readOnly: boolean }) {\n  return (\n    <ReadOnlyContext value={readOnly}>\n      <FooterActions />\n    </ReadOnlyContext>\n  );\n}"
+          "text": "import { createContext, use } from \"react\";\nimport { useTranslation } from \"react-i18next\";\nconst ReadOnlyContext = createContext(false);\nfunction FooterActions() {\n  const readOnly = use(ReadOnlyContext);\n  const { t } = useTranslation();\n  return readOnly ? null : <button type=\"button\">{t(\"form.save\")}</button>;\n}\nexport function NoteFooter({ readOnly }) {\n  return (\n    <ReadOnlyContext value={readOnly}>\n      <FooterActions />\n    </ReadOnlyContext>\n  );\n}",
+          "ts": "import { createContext, use } from \"react\";\nimport { useTranslation } from \"react-i18next\";\n\nconst ReadOnlyContext = createContext(false);\n\nfunction FooterActions() {\n  const readOnly = use(ReadOnlyContext);\n  const { t } = useTranslation();\n  return readOnly ? null : <button type=\"button\">{t(\"form.save\")}</button>;\n}\n\nexport function NoteFooter({ readOnly }: { readonly readOnly: boolean }) {\n  return (\n    <ReadOnlyContext value={readOnly}>\n      <FooterActions />\n    </ReadOnlyContext>\n  );\n}"
         }
       ]
     },
@@ -8021,7 +8021,7 @@
       "held": "вопрос модели",
       "create": {
         "path": "app/useLeaveGuard.ts",
-        "text": "import { useRef } from \"react\";\n\nexport const useLeaveGuard = (\n  dirty: boolean,\n  ask: () => boolean,\n): (() => boolean) => {\n  const canLeave = useRef(() => !dirty || ask());\n  return () => canLeave.current();\n};\n"
+        "text": "import { useRef } from \"react\";\n\nexport const useLeaveGuard = (\n  dirty: boolean,\n  ask: () => boolean,\n): (() => boolean) => {\n  const canLeaveRef = useRef(() => !dirty || ask());\n  return () => canLeaveRef.current();\n};\n"
       }
     },
     {
