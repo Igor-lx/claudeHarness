@@ -142,10 +142,10 @@ describe("словарь области", () => {
   // как вызванный по месту. Свод второго захода задачи 1-бис, `583` `C9`.
   it("сеттер ссылкой в обработчике промиса — запись: гонка и шаги встают; ссылка не на сеттер — нет", () => {
     const text =
-      "export const useTitle = (client: { titleOf: (id: string) => Promise<string> }, id: string) => {\n" +
+      "export const useTitle = (client: { fetchTitle: (id: string) => Promise<string> }, id: string) => {\n" +
       "  const [title, setTitle] = useState(\"\");\n" +
       "  useEffect(() => {\n" +
-      "    void client.titleOf(id).then(setTitle);\n" +
+      "    void client.fetchTitle(id).then(setTitle);\n" +
       "  }, [client, id]);\n" +
       "  return title;\n" +
       "};\n";

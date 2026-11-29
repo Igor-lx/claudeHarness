@@ -6787,7 +6787,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const f = (p: Promise<void>) => p.catch(() => {});\nexport const g = (p) => p.catch((e) => { throw e; });", "2:бросок"],
   // Дописывание пришедшего входом без проверки наличия (`C13`): промах
   // свода задачи 1-бис `599`.
-  ["signalsSummary", "src/a.ts\nexport const withTag = (tags: readonly string[], tag: string): string[] => [...tags, tag];", "1:добавление"],
+  ["signalsSummary", "src/a.ts\nexport const withLabel = (tags: readonly string[], tag: string): string[] => [...tags, tag];", "1:добавление"],
   ["signalsSummary", "src/a.ts\nexport const first = (notes: string[], note: string) => [note, ...notes];", "1:добавление"],
   ["signalsSummary", "src/a.ts\nexport const more = tags => tags.concat(\"x\");", "1:добавление"],
   ["signalsSummary", "src/a.ts\nexport function add(list: string[], item: string) {\n  return [...list, item];\n}", "2:добавление"],
