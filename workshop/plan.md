@@ -1572,9 +1572,9 @@ React, прежде всего страница «You Might Not Need an Effect»
   проходит ворота стенда, как любая.
 
 **Рабочие файлы задачи** — `workshop/task-1ter/`, с обвязкой не едут:
-`samples.mjs` — образцы строками `{ criterion, form, file, code }`;
-`inventory.mjs` — инвентарь шага `перебор.1` по `BAR_SIGNALS` и `BAR_FORMS`;
-`pathb.mjs` — путь Б: `node workshop/task-1ter/pathb.mjs <копия стенда>
+`workshop/task-1ter/samples.mjs` — образцы строками `{ criterion, form, file, code }`;
+`workshop/task-1ter/inventory.mjs` — инвентарь шага `перебор.1` по `BAR_SIGNALS` и `BAR_FORMS`;
+`workshop/task-1ter/pathb.mjs` — путь Б: `node workshop/task-1ter/pathb.mjs <копия стенда>
 [критерий]` печатает `ok` либо `RED` на образец и строки модели на нём.
 Образец с файлом `zzSample*` стоит на своём пути в стенде: его импорты
 обязаны разрешаться в настоящие модули стенда — образец, чей импорт не
@@ -1582,7 +1582,7 @@ React, прежде всего страница «You Might Not Need an Effect»
 стенда, его `.git` и ссылка на его `node_modules`.
 
 **Где лежат образцы.** Путь А — тест держателей,
-`.claude/tools/graph.holders.test.mjs`: таблица `{ criterion, form, file,
+файл graph.holders.test.mjs в папке инструмента, его заводит `перебор.3`: таблица `{ criterion, form, file,
 code }`, на строку — утверждение «спрошенные критерии включают свой».
 Утверждение — о множестве спрошенных, а не о точном выводе
 `signalsSummary`: точный вывод меняется от любого нового признака, и тест
