@@ -5,9 +5,16 @@
 // The stand copy is a built stand (bar-probe --stand-build); samples are
 // written into it one by one and removed after `levels`.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { SAMPLES } from "./samples.mjs";
+import { SAMPLES as REST } from "./samples.mjs";
+
+// The holders test owns the path A samples; it is a test file and is read as
+// text, its SAMPLES array evaluated with the same sample helper.
+const testText = readFileSync(new URL("../../.claude/tools/graph.holders.test.mjs", import.meta.url), "utf8");
+const body = testText.slice(testText.indexOf("const SAMPLES = ["), testText.indexOf("];\n\ndescribe") + 2);
+const sample = (criterion, form, file, code) => ({ criterion, form, file, code });
+const SAMPLES = [...new Function("sample", `${body}; return SAMPLES;`)(sample), ...REST];
 
 const [stand, only] = process.argv.slice(2);
 if (!stand) throw new Error("usage: pathb.mjs <stand copy> [criterion]");
@@ -32,6 +39,10 @@ const askedOf = (sort, mark) => {
 let red = 0;
 for (const one of SAMPLES) {
   if (only && one.criterion !== only) continue;
+  if (one.outside !== undefined) {
+    console.log(`OUT ${one.criterion}: ${one.form} | ${one.outside}`);
+    continue;
+  }
   const at = placeOf(one.file);
   mkdirSync(path.dirname(path.join(stand, at)), { recursive: true });
   writeFileSync(path.join(stand, at), `${one.code}\n`);
