@@ -2130,7 +2130,7 @@ export const BAR_FORMS = {
     "повтор между двумя листами — признак смотрит один лист",
   ],
   "O4-тер": [
-    "размер окна через `document.documentElement.clientHeight` либо `matchMedia` — признак кода видит `innerWidth`, `innerHeight`, `outerWidth`, `outerHeight` и `visualViewport`",
+    "размер окна через `document.documentElement.clientHeight` либо `matchMedia` — признак кода видит `innerWidth`, `innerHeight`, `outerWidth`, `outerHeight` окна, `globalThis` и голым именем, `visualViewport` и единицы вьюпорта строкой",
   ],
   "O4-кватер": [
     "имена одного соглашения, но не принятого проектом, и третье соглашение: `snake_case`, БЭМ — признак видит смесь верблюжьего и дефисного в одном листе",
@@ -4131,7 +4131,7 @@ const unguardedWritesOf = (bare) => {
 
 /** Чтение раскладки, которое заставляет браузер пересчитать её на месте. */
 const LAYOUT_READ =
-  /\bgetBoundingClientRect\s*\(|\.\s*(?:offset(?:Width|Height|Top|Left)|client(?:Width|Height)|scroll(?:Top|Left|Width|Height))\b|\bgetComputedStyle\s*\(/g;
+  /\bgetBoundingClientRect\s*\(|\.\s*(?:offset(?:Width|Height|Top|Left)|client(?:Width|Height)|scroll(?:Top|Left|Width|Height))\b|\{[^{}]*\b(?:offset|client|scroll)(?:Width|Height|Top|Left)\b[^{}]*\}\s*=(?![=>])|\bgetComputedStyle\s*\(/g;
 /** Тело цикла после закрывающей скобки заголовка `q`: блок в фигурных
  * скобках либо один оператор до точки с запятой своего уровня — цикл без
  * скобок форматтер оставляет как есть, и прежде его тело не читалось вовсе.
@@ -4370,7 +4370,9 @@ const codeSignalsOf = (file, text, own) => {
       const open = m.index + m[0].length - 1;
       const close = closeOf(bare, open);
       if (close < 0) return;
-      if (/["\x27]?[\w$-]+["\x27]?\s*:\s*[`A-Za-z_$(]/.test(bare.slice(open + 1, close)))
+      // Ключ — и строкой (`"--gap": gap`), и сокращённой записью
+      // (`{ width }`). Перебор форм `2026-11-30`.
+      if (/(?:["\x27][^"\x27\n]*["\x27]|[\w$-]+)\s*:\s*[`A-Za-z_$(]|(?:^|,)\s*(?:\.\.\.)?[A-Za-z_$][\w$]*\s*(?:,|$)/.test(bare.slice(open + 1, close).trim()))
         at("визуальное", m.index, "style", "вычислено");
     });
     if (!/\blazy\s*\(/.test(bare))
@@ -4409,9 +4411,17 @@ const codeSignalsOf = (file, text, own) => {
     bare,
     (m) => at("раскладка", m.index, m[0], layoutWrites ? "чтение и запись" : "чтение"),
   );
-  each(/\bwindow\s*\.\s*(?:inner|outer)(?:Width|Height)\b|\bvisualViewport\b/g, bare, (m) =>
+  // Размер из наблюдателя размеров — тоже чтение раскладки кодом (`O5`);
+  // пересчёта оно не вызывает и в `LAYOUT_READ` не входит. Окно — и голым
+  // именем, и через `globalThis`, и деструктуризацией; единица вьюпорта —
+  // и строкой стиля в коде. Перебор форм `2026-11-30`.
+  each(/\.\s*(?:contentRect|borderBoxSize|contentBoxSize)\b/g, bare, (m) =>
+    at("раскладка", m.index, m[0].replace(/^\.\s*/, ""), "чтение"),
+  );
+  each(/(?:\b(?:window|globalThis|self)\s*\.\s*|(?<![\w$.]))(?:inner|outer)(?:Width|Height)\b|\bvisualViewport\b/g, bare, (m) =>
     at("раскладка", m.index, m[0], "окно"),
   );
+  each(/(?<![\w-])\d+(?:\.\d+)?(?:vh|dvh|svh|lvh|vw)\b/g, plain, (m) => at("раскладка", m.index, m[0], "окно"));
 
   // --- поиск по коллекции внутри обхода -------------------------------------
   const loops = [];
@@ -5377,7 +5387,9 @@ const styleSignalsOf = (text, project) => {
   const each = (re, fn) => {
     for (const m of bare.matchAll(re)) fn(m);
   };
-  each(/!important\b/g, (m) => at("стиль", m.index, m[0], "важнее всех"));
+  // `! important` с пробелом и прописными — то же объявление. Перебор форм
+  // `2026-11-30`.
+  each(/!\s*important\b/gi, (m) => at("стиль", m.index, m[0], "важнее всех"));
   each(/@media[^{]*?\b\d+(?:\.\d+)?(?:px|em|rem)\b/g, (m) => at("стиль", m.index, m[0], "перелом"));
   each(/(?<![\w-])\d+(?:\.\d+)?(?:vh|dvh|svh|lvh|vw)\b/g, (m) => at("стиль", m.index, m[0], "вьюпорт"));
   const values = new Map();
@@ -8006,6 +8018,12 @@ export const PREDICATE_CASES = [
   ["signalsSummary","src/a.tsx\nexport const a = useMemo<string>(() => x, [x]);\nexport const b = useCallback<Pick>((y) => y, []);\nexport const C = memo<Props>(() => null);\nexport const d = computed<number>(() => 1);","1:мемо;2:мемо;3:мемо;4:мемо"],
   ["signalsSummary","src/a.ts\nexport const slide = (node: HTMLElement) => animate(node, { x: 1 });","1:движение/код"],
   ["signalsSummary","src/a.css\n.a {\n  transition-property: opacity;\n}","2:движение/стиль"],
+  ["signalsSummary","src/a.ts\nexport const w = (lane: HTMLElement, top: HTMLElement) => {\n  const { offsetTop } = lane;\n  const { clientWidth } = top;\n  const { scrollLeft } = lane;\n  const { offsetHeight } = top;\n  return offsetTop + clientWidth + scrollLeft + offsetHeight;\n};","2:раскладка/чтение;3:раскладка/чтение;4:раскладка/чтение;5:раскладка/чтение"],
+  ["signalsSummary","src/a.ts\nexport const r = (e: ResizeObserverEntry) => [e.contentRect, e.borderBoxSize, e.contentBoxSize];","1:раскладка/чтение;1:раскладка/чтение;1:раскладка/чтение"],
+  ["signalsSummary","src/a.ts\nexport const a = () => window.innerWidth;\nexport const b = () => globalThis.outerHeight;\nexport const c = () => self.innerHeight;\nexport const d = () => innerWidth;","1:раскладка/окно;2:раскладка/окно;3:раскладка/окно;4:раскладка/окно"],
+  ["signalsSummary","src/a.ts\nexport const sizes = [\"100vh\", \"100dvh\", \"100svh\", \"100lvh\", \"50vw\"];","1:раскладка/окно;1:раскладка/окно;1:раскладка/окно;1:раскладка/окно;1:раскладка/окно"],
+  ["signalsSummary","src/a.css\n.a {\n  color: red ! important;\n  margin: 0 !IMPORTANT;\n}","2:стиль/важнее всех;3:стиль/важнее всех"],
+  ["signalsSummary","src/a.tsx\nexport const A = ({ gap }) => <i style={{ \"--gap\": gap }} />;\nexport const B = ({ width }) => <i style={{ width }} />;\nexport const C = ({ width }) => <i style={{ width, height: 1 }} />;\nexport const D = ({ width }) => <i style={{ color: \"red\", width }} />;","1:визуальное/вычислено;2:визуальное/вычислено;3:визуальное/вычислено;4:визуальное/вычислено;3:величина"],
 ];
 
 /**
