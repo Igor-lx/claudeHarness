@@ -734,8 +734,8 @@ describe("импорт, добавленный в модуль, стоит ка�
   });
   it("импорт только типов в импорт значений не сливается", () => {
     const src = 'import { useState } from "react";\n\nexport const a = 1;\n';
-    expect(withImportsAdded(src, ['import type { ReactNode } from "react";'])).toBe(
-      'import { useState } from "react";\nimport type { ReactNode } from "react";\n\nexport const a = 1;\n',
+    expect(withImportsAdded(src, ['import type { Ref } from "react";'])).toBe(
+      'import { useState } from "react";\nimport type { Ref } from "react";\n\nexport const a = 1;\n',
     );
   });
 });
