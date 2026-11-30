@@ -8623,6 +8623,41 @@
       "text": "export const uniqueSorted = (items) =>\n  [...new Set(items)].sort((a, b) => a.localeCompare(b));",
       "ts": "export const uniqueSorted = (items: readonly string[]): string[] =>\n  [...new Set(items)].sort((a, b) => a.localeCompare(b));",
       "file": "модуль"
+    },
+    {
+      "text": "export const trimAll = (items) => items.map((item) => item.trim());",
+      "ts": "export const trimAll = (items: readonly string[]): string[] =>\n  items.map((item) => item.trim());",
+      "file": "модуль"
+    },
+    {
+      "text": "export const joinLines = (lines) => lines.join(\"\\n\");",
+      "ts": "export const joinLines = (lines: readonly string[]): string => lines.join(\"\\n\");",
+      "file": "модуль"
+    },
+    {
+      "text": "export const toKebab = (text) => text.trim().toLowerCase().replace(/\\s+/g, \"-\");",
+      "ts": "export const toKebab = (text: string): string =>\n  text.trim().toLowerCase().replace(/\\s+/g, \"-\");",
+      "file": "модуль"
+    },
+    {
+      "text": "export const initialsOf = (name) =>\n  name\n    .split(/\\s+/)\n    .filter(Boolean)\n    .map((part) => part.charAt(0).toUpperCase())\n    .join(\"\");",
+      "ts": "export const initialsOf = (name: string): string =>\n  name\n    .split(/\\s+/)\n    .filter(Boolean)\n    .map((part) => part.charAt(0).toUpperCase())\n    .join(\"\");",
+      "file": "модуль"
+    },
+    {
+      "text": "export const lineCount = (text) => text.split(\"\\n\").length;",
+      "ts": "export const lineCount = (text: string): number => text.split(\"\\n\").length;",
+      "file": "модуль"
+    },
+    {
+      "text": "export const quoteText = (text) => `«${text}»`;",
+      "ts": "export const quoteText = (text: string): string => `«${text}»`;",
+      "file": "модуль"
+    },
+    {
+      "text": "export const collapseSpaces = (text) => text.replace(/\\s+/g, \" \").trim();",
+      "ts": "export const collapseSpaces = (text: string): string =>\n  text.replace(/\\s+/g, \" \").trim();",
+      "file": "модуль"
     }
   ]
 }
