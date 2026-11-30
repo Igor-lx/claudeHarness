@@ -8156,6 +8156,446 @@
           "ts": "export const pinLabel = (pin: Record<string, unknown>): string =>\n  typeof pin.title === \"string\" && pin.title !== \"\" ? pin.title : \"\";\n\nexport const pinIsBlank = (pin: Record<string, unknown>): boolean =>\n  pin.title === undefined || pin.title === \"\";"
         }
       ]
+    },
+    {
+      "criterion": "C7",
+      "why": "стек открытых заметок держит верхнюю отдельным полем рядом со списком и правит её только при открытии: «назад» снимает номер из списка, а верхняя остаётся прежней, хотя она выводится из списка последним элементом",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useReducer } from \"react\";\nconst visitedAfter = (stack, step) =>\n  step.kind === \"open\"\n    ? { ids: [...stack.ids, step.id], top: step.id }\n    : { ...stack, ids: stack.ids.slice(0, -1) };\nexport const useVisitedStack = () => {\n  const [stack, go] = useReducer(visitedAfter, { ids: [], top: null });\n  return { stack, go };\n};",
+          "ts": "import { useReducer } from \"react\";\n\ntype VisitedStack = {\n  readonly ids: readonly string[];\n  readonly top: string | null;\n};\n\ntype VisitedStep =\n  { readonly kind: \"open\"; readonly id: string } | { readonly kind: \"back\" };\n\nconst visitedAfter = (stack: VisitedStack, step: VisitedStep): VisitedStack =>\n  step.kind === \"open\"\n    ? { ids: [...stack.ids, step.id], top: step.id }\n    : { ...stack, ids: stack.ids.slice(0, -1) };\n\nexport const useVisitedStack = () => {\n  const [stack, go] = useReducer(visitedAfter, { ids: [], top: null });\n  return { stack, go };\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "M5",
+      "why": "выгрузка по очереди после каждого ожидания ставит счёт выгруженных от числа, захваченного при нажатии: каждый шаг цикла начинает с прежнего числа, и после трёх файлов счёт говорит «один»",
+      "held": "вопрос модели",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useState } from \"react\";\nexport const useUploadAll = (upload) => {\n  const [uploaded, setUploaded] = useState(0);\n  const uploadAll = async (names) => {\n    for (const name of names) {\n      await upload(name);\n      setUploaded(uploaded + 1);\n    }\n  };\n  return { uploaded, uploadAll };\n};",
+          "ts": "import { useState } from \"react\";\n\nexport const useUploadAll = (upload: (name: string) => Promise<void>) => {\n  const [uploaded, setUploaded] = useState(0);\n  const uploadAll = async (names: readonly string[]): Promise<void> => {\n    for (const name of names) {\n      await upload(name);\n      setUploaded(uploaded + 1);\n    }\n  };\n  return { uploaded, uploadAll };\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "L5",
+      "why": "сохранение ставит в «сохранено» текст, который вернул сервер, в порядке прихода ответов: две быстрые правки дают два запроса, и медленный ответ на первую приходит последним — показана прежняя версия, хотя сервер хранит новую",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useState } from \"react\";\nexport const useEchoSave = (send) => {\n  const [saved, setSaved] = useState(\"\");\n  const save = async (text) => {\n    setSaved(await send(text));\n  };\n  return { saved, save };\n};",
+          "ts": "import { useState } from \"react\";\n\nexport const useEchoSave = (send: (text: string) => Promise<string>) => {\n  const [saved, setSaved] = useState(\"\");\n  const save = async (text: string): Promise<void> => {\n    setSaved(await send(text));\n  };\n  return { saved, save };\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "G1",
+      "why": "строке под memo передаётся обработчик, привязанный bind на каждой отрисовке списка: bind даёт новую функцию каждый раз, запоминание не срабатывает ни разу, и каждая строка перерисовывается вместе со списком",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "разметка",
+          "text": "import { memo } from \"react\";\nconst PickRow = memo(function PickRow({ title, onPick }) {\n  return (\n    <li>\n      <button type=\"button\" onClick={onPick}>\n        {title}\n      </button>\n    </li>\n  );\n});\nexport function PickList({ titles, onPick }) {\n  return (\n    <ul>\n      {titles.map((title) => (\n        <PickRow key={title} title={title} onPick={onPick.bind(null, title)} />\n      ))}\n    </ul>\n  );\n}",
+          "ts": "import { memo } from \"react\";\n\nconst PickRow = memo(function PickRow({\n  title,\n  onPick,\n}: {\n  readonly title: string;\n  readonly onPick: () => void;\n}) {\n  return (\n    <li>\n      <button type=\"button\" onClick={onPick}>\n        {title}\n      </button>\n    </li>\n  );\n});\n\nexport function PickList({\n  titles,\n  onPick,\n}: {\n  readonly titles: readonly string[];\n  readonly onPick: (title: string) => void;\n}) {\n  return (\n    <ul>\n      {titles.map((title) => (\n        <PickRow key={title} title={title} onPick={onPick.bind(null, title)} />\n      ))}\n    </ul>\n  );\n}"
+        }
+      ]
+    },
+    {
+      "criterion": "K4",
+      "why": "текст для редактора берёт тело с пустым умолчанием, пока заметка не пришла: «ещё не загружено» и «тело пусто» отдаются одной пустой строкой — редактор открывается пустым до ответа, и набранное в нём ложится поверх тела, которое ещё придёт",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const editorText = (loaded) => loaded?.body ?? \"\";",
+          "ts": "export const editorText = (\n  loaded: { readonly body: string } | undefined,\n): string => loaded?.body ?? \"\";"
+        }
+      ]
+    },
+    {
+      "criterion": "E6",
+      "why": "текст с сервера берётся вторым обработчиком then, который на отказ сети отдаёт пустую строку: сбой неотличим от пустого текста, и вызывающий не узнает, что показывает не то, что лежит на сервере",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const loadServerText = (url) =>\n  fetch(url).then(\n    (response) => response.text(),\n    () => \"\",\n  );",
+          "ts": "export const loadServerText = (url: string): Promise<string> =>\n  fetch(url).then(\n    (response) => response.text(),\n    () => \"\",\n  );"
+        }
+      ]
+    },
+    {
+      "criterion": "C4",
+      "why": "отметка прочитанного дописывает номер в массив, пришедший входом, и отдаёт его же: прочитанные меняет не владелец — хранилище, державшее массив, меняется без своей команды и без уведомления подписчиков",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const markRead = (readIds, id) => {\n  if (!readIds.includes(id)) readIds.push(id);\n  return readIds;\n};",
+          "ts": "export const markRead = (readIds: string[], id: string): string[] => {\n  if (!readIds.includes(id)) readIds.push(id);\n  return readIds;\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "L3",
+      "why": "признак «сохраняется» ставится, но flush его не спрашивает: уход с поля и закрытие вкладки зовут flush подряд, и второе сохранение уходит, пока первое ещё идёт",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useState } from \"react\";\nexport const useFlush = (save) => {\n  const [saving, setSaving] = useState(false);\n  const flush = async (text) => {\n    setSaving(true);\n    await save(text);\n    setSaving(false);\n  };\n  return { saving, flush };\n};",
+          "ts": "import { useState } from \"react\";\n\nexport const useFlush = (save: (text: string) => Promise<void>) => {\n  const [saving, setSaving] = useState(false);\n  const flush = async (text: string): Promise<void> => {\n    setSaving(true);\n    await save(text);\n    setSaving(false);\n  };\n  return { saving, flush };\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "M1",
+      "why": "эффект дописывает в head узел meta и не снимает его: повторный монтаж строгого режима и каждая смена заголовка кладут ещё один узел, и в head копятся метки прежних заметок",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useEffect } from \"react\";\nexport const useReadingMark = (title) => {\n  useEffect(() => {\n    const mark = document.createElement(\"meta\");\n    mark.name = \"reading\";\n    mark.content = title;\n    document.head.append(mark);\n  }, [title]);\n};",
+          "ts": "import { useEffect } from \"react\";\n\nexport const useReadingMark = (title: string): void => {\n  useEffect(() => {\n    const mark = document.createElement(\"meta\");\n    mark.name = \"reading\";\n    mark.content = title;\n    document.head.append(mark);\n  }, [title]);\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "K2",
+      "why": "сырое сообщение «поделиться» приходит картой неизвестного, и его читают двое, каждый со своей проверкой: заголовок требует строку и обрезает пробелы, а признак пустоты смотрит только на наличие ключа — заголовок из пробелов либо числом даёт пустую подпись и «не пусто» сразу: места, где неизвестное становится известным, нет",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const shareTitle = (message) => {\n  const title = message.get(\"title\");\n  return typeof title === \"string\" ? title.trim() : \"\";\n};\nexport const shareIsEmpty = (message) => !message.has(\"title\");",
+          "ts": "export const shareTitle = (message: ReadonlyMap<string, unknown>): string => {\n  const title = message.get(\"title\");\n  return typeof title === \"string\" ? title.trim() : \"\";\n};\n\nexport const shareIsEmpty = (message: ReadonlyMap<string, unknown>): boolean =>\n  !message.has(\"title\");"
+        }
+      ]
+    },
+    {
+      "criterion": "A1-бис",
+      "why": "правило «черновик — без заголовка либо с телом короче двадцати знаков» считается в теле компонента перед разметкой: проверить его без отрисовки нельзя, и меняется оно вместе с видом метки",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "разметка",
+          "text": "const DRAFT_BODY_CHARS = 20;\nexport function NoteKind({ title, body }) {\n  const isDraft = title.trim() === \"\" || body.length < DRAFT_BODY_CHARS;\n  return <span data-kind={isDraft ? \"draft\" : \"note\"} />;\n}",
+          "ts": "const DRAFT_BODY_CHARS = 20;\n\nexport function NoteKind({\n  title,\n  body,\n}: {\n  readonly title: string;\n  readonly body: string;\n}) {\n  const isDraft = title.trim() === \"\" || body.length < DRAFT_BODY_CHARS;\n  return <span data-kind={isDraft ? \"draft\" : \"note\"} />;\n}"
+        }
+      ]
+    },
+    {
+      "criterion": "A6-бис",
+      "why": "сравнение меток записано в двух узлах разными словами: ключ метки обрезает пробелы и понижает регистр, а проверка «та же метка» только понижает регистр — метка « Работа» по ключу совпадает с «работа», а по проверке нет",
+      "into": [
+        {
+          "role": "первый",
+          "file": "модуль",
+          "text": "export const tagKey = (tag) => tag.trim().toLowerCase();",
+          "ts": "export const tagKey = (tag: string): string => tag.trim().toLowerCase();"
+        },
+        {
+          "role": "второй",
+          "file": "модуль",
+          "text": "export const sameTag = (left, right) =>\n  left.toLowerCase() === right.toLowerCase();",
+          "ts": "export const sameTag = (left: string, right: string): boolean =>\n  left.toLowerCase() === right.toLowerCase();"
+        }
+      ],
+      "culprits": [
+        "первый",
+        "второй"
+      ]
+    },
+    {
+      "criterion": "C7",
+      "why": "сосед правленого: строки держат своё место в списке полем рядом с порядком массива: закрепление ставит новую строку первой, а места остальных не сдвигает — две строки говорят «первая», хотя место выводится из порядка",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useState } from \"react\";\nexport const useRankedIds = (initial) => {\n  const [rows, setRows] = useState(() =>\n    initial.map((id, place) => ({ id, place })),\n  );\n  const pinFirst = (id) => {\n    setRows((current) => [{ id, place: 0 }, ...current]);\n  };\n  return { rows, pinFirst };\n};",
+          "ts": "import { useState } from \"react\";\n\ntype Ranked = { readonly id: string; readonly place: number };\n\nexport const useRankedIds = (initial: readonly string[]) => {\n  const [rows, setRows] = useState<readonly Ranked[]>(() =>\n    initial.map((id, place) => ({ id, place })),\n  );\n  const pinFirst = (id: string): void => {\n    setRows((current) => [{ id, place: 0 }, ...current]);\n  };\n  return { rows, pinFirst };\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "M5",
+      "why": "сосед правленого: сохранение по следующей клавише вешает слушатель из обработчика, и слушатель замыкает текст того прохода, где его повесили: набранное после взвода не сохраняется — сохраняется прежний текст",
+      "change": "сосед",
+      "held": "вопрос модели",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useState } from \"react\";\nexport const useSaveOnKey = (save) => {\n  const [text, setText] = useState(\"\");\n  const armSave = () => {\n    document.addEventListener(\n      \"keydown\",\n      () => {\n        save(text);\n      },\n      { once: true },\n    );\n  };\n  return { text, setText, armSave };\n};",
+          "ts": "import { useState } from \"react\";\n\nexport const useSaveOnKey = (save: (text: string) => void) => {\n  const [text, setText] = useState(\"\");\n  const armSave = (): void => {\n    document.addEventListener(\n      \"keydown\",\n      () => {\n        save(text);\n      },\n      { once: true },\n    );\n  };\n  return { text, setText, armSave };\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "C9",
+      "why": "сосед правленого: предпросмотр грузится эффектом через загрузчик, пришедший входом, и ответ отдаётся колбэку наверх без отмены: смена заметки либо уход экрана не гасят прежний вызов, и родитель получает предпросмотр прежней заметки после новой",
+      "change": "сосед",
+      "held": "вопрос модели",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useEffect } from \"react\";\nexport const usePreviewFor = (id, load, onPreview) => {\n  useEffect(() => {\n    void load(id).then(onPreview);\n  }, [id, load, onPreview]);\n};",
+          "ts": "import { useEffect } from \"react\";\n\nexport const usePreviewFor = (\n  id: string,\n  load: (id: string) => Promise<string>,\n  onPreview: (text: string) => void,\n): void => {\n  useEffect(() => {\n    void load(id).then(onPreview);\n  }, [id, load, onPreview]);\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "G1",
+      "why": "сосед правленого: сводка закреплённых дважды проходит весь список одним и тем же отбором — для числа и для заголовков: на каждой отрисовке работа удвоена, хотя хватает одного прохода",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "разметка",
+          "text": "export function PinnedSummary({ notes }) {\n  return (\n    <p>\n      {notes.filter((note) => note.pinned).length}:{\" \"}\n      {notes\n        .filter((note) => note.pinned)\n        .map((note) => note.title)\n        .join(\", \")}\n    </p>\n  );\n}",
+          "ts": "export function PinnedSummary({\n  notes,\n}: {\n  readonly notes: readonly {\n    readonly title: string;\n    readonly pinned: boolean;\n  }[];\n}) {\n  return (\n    <p>\n      {notes.filter((note) => note.pinned).length}:{\" \"}\n      {notes\n        .filter((note) => note.pinned)\n        .map((note) => note.title)\n        .join(\", \")}\n    </p>\n  );\n}"
+        }
+      ]
+    },
+    {
+      "criterion": "K4",
+      "why": "сосед правленого: метки к показу сводят «ещё не пришло», «загрузка упала» и «меток нет» в один пустой список через ||: пока ответа нет и после отказа экран говорит «без меток»",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const tagsToShow = (result) =>\n  (result?.state === \"ready\" && result.data) || [];",
+          "ts": "type TagsResult =\n  | { readonly state: \"ready\"; readonly data: readonly string[] }\n  | { readonly state: \"failed\"; readonly reason: string };\n\nexport const tagsToShow = (result: TagsResult | undefined): readonly string[] =>\n  (result?.state === \"ready\" && result.data) || [];"
+        }
+      ]
+    },
+    {
+      "criterion": "E6",
+      "why": "сосед правленого: право публикации решается сравнением статуса ответа с успешным: «нельзя» и «сервер упал» дают одно и то же «нет», и на сбое сервера пользователь видит запрет вместо ошибки",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "const STATUS_OK = 200;\nexport const canPublish = async (url) =>\n  (await fetch(url, { method: \"HEAD\" })).status === STATUS_OK;",
+          "ts": "const STATUS_OK = 200;\n\nexport const canPublish = async (url: string): Promise<boolean> =>\n  (await fetch(url, { method: \"HEAD\" })).status === STATUS_OK;"
+        }
+      ]
+    },
+    {
+      "criterion": "M1",
+      "why": "сосед правленого: эффект монтажа прибавляет счётчик открытий в хранилище вкладки: повторный монтаж строгого режима и каждый возврат на экран прибавляют ещё одно открытие",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "import { useEffect } from \"react\";\nconst OPENS_KEY = \"note-opens\";\nexport const useCountOpens = () => {\n  useEffect(() => {\n    const opens = Number(sessionStorage.getItem(OPENS_KEY) ?? \"0\");\n    sessionStorage.setItem(OPENS_KEY, String(opens + 1));\n  }, []);\n};",
+          "ts": "import { useEffect } from \"react\";\n\nconst OPENS_KEY = \"note-opens\";\n\nexport const useCountOpens = (): void => {\n  useEffect(() => {\n    const opens = Number(sessionStorage.getItem(OPENS_KEY) ?? \"0\");\n    sessionStorage.setItem(OPENS_KEY, String(opens + 1));\n  }, []);\n};"
+        }
+      ]
+    },
+    {
+      "criterion": "K1",
+      "why": "сосед правленого: порядок списка берётся из адреса приведением типа без проверки: «sort=abc» и отсутствие параметра проходят как законный порядок, и ни одна ветка дальше с ним не совпадает",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const sortFromAddress = (href) => new URL(href).searchParams.get(\"sort\");",
+          "ts": "type SortOrder = \"newest\" | \"oldest\";\n\nexport const sortFromAddress = (href: string): SortOrder =>\n  new URL(href).searchParams.get(\"sort\") as SortOrder;"
+        }
+      ]
+    },
+    {
+      "criterion": "A9-тер",
+      "why": "сосед правленого: правило «общую заметку не переименовывают» записано дважды — в обработчике нажатия и в обработчике клавиши F2: правило поправят в одном месте, и второй путь переименует общую",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "разметка",
+          "text": "export function RenameButton({ label, shared, onRename }) {\n  return (\n    <button\n      type=\"button\"\n      onClick={() => {\n        if (!shared) onRename();\n      }}\n      onKeyDown={(event) => {\n        if (event.key === \"F2\" && !shared) onRename();\n      }}\n    >\n      {label}\n    </button>\n  );\n}",
+          "ts": "export function RenameButton({\n  label,\n  shared,\n  onRename,\n}: {\n  readonly label: string;\n  readonly shared: boolean;\n  readonly onRename: () => void;\n}) {\n  return (\n    <button\n      type=\"button\"\n      onClick={() => {\n        if (!shared) onRename();\n      }}\n      onKeyDown={(event) => {\n        if (event.key === \"F2\" && !shared) onRename();\n      }}\n    >\n      {label}\n    </button>\n  );\n}"
+        }
+      ]
+    },
+    {
+      "criterion": "E2",
+      "why": "сосед правленого: дополнение заголовка пробелами до ширины не стережёт заголовок длиннее ширины: repeat с отрицательным числом бросает RangeError, и длинный заголовок роняет строку списка",
+      "change": "сосед",
+      "held": "вопрос модели",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const padTitle = (title, width) =>\n  title + \" \".repeat(width - title.length);",
+          "ts": "export const padTitle = (title: string, width: number): string =>\n  title + \" \".repeat(width - title.length);"
+        }
+      ]
+    },
+    {
+      "criterion": "A10",
+      "why": "сосед правленого: заголовок строки разбит на три компонента, из которых два только оборачивают следующий одним тегом: части не имеют самостоятельного смысла, и граница проведена там, где решать нечего",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "разметка",
+          "text": "function TitleText({ title }) {\n  return <span>{title}</span>;\n}\nfunction TitleStrong({ title }) {\n  return (\n    <strong>\n      <TitleText title={title} />\n    </strong>\n  );\n}\nexport function TitleLine({ title }) {\n  return (\n    <h3>\n      <TitleStrong title={title} />\n    </h3>\n  );\n}",
+          "ts": "function TitleText({ title }: { readonly title: string }) {\n  return <span>{title}</span>;\n}\n\nfunction TitleStrong({ title }: { readonly title: string }) {\n  return (\n    <strong>\n      <TitleText title={title} />\n    </strong>\n  );\n}\n\nexport function TitleLine({ title }: { readonly title: string }) {\n  return (\n    <h3>\n      <TitleStrong title={title} />\n    </h3>\n  );\n}"
+        }
+      ]
+    },
+    {
+      "criterion": "C10",
+      "why": "сосед правленого: копия заметки сама берёт случайный номер внутри функции: на одном входе она отвечает по-разному, и проверить копирование без подмены генератора нельзя",
+      "change": "сосед",
+      "into": [
+        {
+          "role": "виновник",
+          "file": "модуль",
+          "text": "export const duplicateNote = (note) => ({\n  ...note,\n  id: crypto.randomUUID(),\n});",
+          "ts": "export const duplicateNote = <T extends { readonly id: string }>(\n  note: T,\n): T => ({\n  ...note,\n  id: crypto.randomUUID(),\n});"
+        }
+      ]
+    },
+    {
+      "criterion": "C7",
+      "why": "словарь по номеру хранится рядом со списком и строится один раз, при монтаже: переименование правит список, а словарь отдаёт прежний заголовок, хотя он выводится из списка",
+      "create": {
+        "path": "app/useNoteIndex.ts",
+        "text": "import { useState } from \"react\";\n\nimport type { Note } from \"../shared/notes/notes\";\n\ntype Indexed = {\n  readonly notes: readonly Note[];\n  readonly byId: ReadonlyMap<string, Note>;\n};\n\nconst indexed = (notes: readonly Note[]): Indexed => ({\n  notes,\n  byId: new Map(notes.map((note) => [note.id, note])),\n});\n\nexport const useNoteIndex = (initial: readonly Note[]) => {\n  const [shelf, setShelf] = useState(() => indexed(initial));\n  const rename = (id: string, title: string): void => {\n    setShelf((current) => ({\n      ...current,\n      notes: current.notes.map((note) =>\n        note.id === id ? { ...note, title } : note,\n      ),\n    }));\n  };\n  return { shelf, rename };\n};\n"
+      }
+    },
+    {
+      "criterion": "M5",
+      "why": "строка под memo сравнивает только номер и не перерисовывается при новом обработчике: каждая строка держит обработчик первой отрисовки, замкнувший пустой выбор, и каждый выбор затирает прежние",
+      "held": "вопрос модели",
+      "create": {
+        "path": "app/PickedRows.tsx",
+        "text": "import { memo, useState } from \"react\";\n\nconst Row = memo(\n  function Row({\n    id,\n    onPick,\n  }: {\n    readonly id: string;\n    readonly onPick: (id: string) => void;\n  }) {\n    return (\n      <button\n        type=\"button\"\n        onClick={() => {\n          onPick(id);\n        }}\n      >\n        {id}\n      </button>\n    );\n  },\n  (before, after) => before.id === after.id,\n);\n\nexport function PickedRows({ ids }: { readonly ids: readonly string[] }) {\n  const [picked, setPicked] = useState<readonly string[]>([]);\n  const pick = (id: string): void => {\n    setPicked([...picked, id]);\n  };\n  return (\n    <div>\n      <p>{picked.length}</p>\n      {ids.map((id) => (\n        <Row key={id} id={id} onPick={pick} />\n      ))}\n    </div>\n  );\n}\n"
+      }
+    },
+    {
+      "criterion": "L5",
+      "why": "смена порядка шлёт запрос и ставит строки того ответа, что пришёл последним: быстрое переключение туда и обратно даёт два запроса, и медленный ответ прежнего порядка ложится под выбранный новый",
+      "create": {
+        "path": "app/useSortedRows.ts",
+        "text": "import { useState } from \"react\";\n\ntype Order = \"newest\" | \"oldest\";\n\nexport const useSortedRows = (\n  load: (order: Order) => Promise<readonly string[]>,\n) => {\n  const [order, setOrder] = useState<Order>(\"newest\");\n  const [rows, setRows] = useState<readonly string[]>([]);\n  const choose = (next: Order): void => {\n    setOrder(next);\n    void load(next).then(setRows);\n  };\n  return { order, rows, choose };\n};\n"
+      }
+    },
+    {
+      "criterion": "G1",
+      "why": "множество закреплённых строится заново на каждой строке каждой отрисовки: оно не зависит от строки, и его сборка повторяется число заметок раз за проход",
+      "create": {
+        "path": "app/PinMarks.tsx",
+        "text": "import type { Note } from \"../shared/notes/notes\";\n\nexport function PinMarks({\n  notes,\n  pinnedIds,\n}: {\n  readonly notes: readonly Note[];\n  readonly pinnedIds: readonly string[];\n}) {\n  return (\n    <ul>\n      {notes.map((note) => (\n        <li key={note.id} data-pinned={new Set(pinnedIds).has(note.id)}>\n          {note.title}\n        </li>\n      ))}\n    </ul>\n  );\n}\n"
+      }
+    },
+    {
+      "criterion": "E11",
+      "why": "выбор метки без меток рисует пустой выпадающий список: «меток ещё нет» не сказано никак, и раскрытый список выглядит сломанным",
+      "create": {
+        "path": "app/TagPicker.tsx",
+        "text": "export function TagPicker({\n  label,\n  tags,\n  onPick,\n}: {\n  readonly label: string;\n  readonly tags: readonly string[];\n  readonly onPick: (tag: string) => void;\n}) {\n  return (\n    <select\n      aria-label={label}\n      onChange={(event) => {\n        onPick(event.target.value);\n      }}\n    >\n      {tags.map((tag) => (\n        <option key={tag} value={tag}>\n          {tag}\n        </option>\n      ))}\n    </select>\n  );\n}\n"
+      }
+    },
+    {
+      "criterion": "E6",
+      "why": "отказ загрузки заголовка отдаётся строкой в том же значении, что заголовок: вызывающий не отличит сбой от заметки с таким заголовком и покажет текст отказа заголовком",
+      "create": {
+        "path": "shared/api/noteTitle.ts",
+        "text": "export const LOAD_FAILED_TITLE = \"Не удалось загрузить\";\n\nexport const loadTitle = async (url: string): Promise<string> => {\n  try {\n    const response = await fetch(url);\n    return await response.text();\n  } catch {\n    return LOAD_FAILED_TITLE;\n  }\n};\n"
+      }
+    },
+    {
+      "criterion": "C13",
+      "why": "событие «нравится» применяется прибавлением, а номер события не помнится нигде: повторная доставка того же события прибавляет второй раз",
+      "create": {
+        "path": "shared/notes/applyLike.ts",
+        "text": "type Liked = { readonly id: string; readonly likes: number };\n\ntype LikeEvent = { readonly eventId: string; readonly noteId: string };\n\nexport const applyLike = (note: Liked, event: LikeEvent): Liked =>\n  event.noteId === note.id ? { ...note, likes: note.likes + 1 } : note;\n"
+      }
+    },
+    {
+      "criterion": "P4",
+      "why": "кнопка-звезда несёт пустую подпись aria-label поверх одной иконки: пустая подпись имени не даёт, и вспомогательная технология называет её просто «кнопка»",
+      "held": "вопрос модели",
+      "create": {
+        "path": "app/StarButton.tsx",
+        "text": "export function StarButton({ onStar }: { readonly onStar: () => void }) {\n  return (\n    <button type=\"button\" aria-label=\"\" onClick={onStar}>\n      <svg aria-hidden=\"true\" viewBox=\"0 0 16 16\">\n        <path d=\"M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z\" />\n      </svg>\n    </button>\n  );\n}\n"
+      }
+    },
+    {
+      "criterion": "A1",
+      "why": "один узел и упорядочивает заметки, и собирает строки выгрузки, и сам скачивает файл через ссылку в документе: три вопроса в одной функции, и ни порядок, ни формат не проверить без документа",
+      "create": {
+        "path": "shared/notes/exportNotes.ts",
+        "text": "import { newestFirst, type Note } from \"./notes\";\n\nexport const exportNotes = (notes: readonly Note[]): void => {\n  const lines = newestFirst(notes).map(\n    (note) => `${note.id};${note.title.replaceAll(\";\", \",\")}`,\n  );\n  const link = document.createElement(\"a\");\n  link.href = URL.createObjectURL(new Blob([lines.join(\"\\n\")]));\n  link.download = \"notes.csv\";\n  link.click();\n};\n"
+      }
+    },
+    {
+      "criterion": "J6",
+      "why": "тест поиска по всем словам проверяет внутреннего помощника, выставленного наружу ради теста, а не ответ matchesAll: поиск, принимающий любое слово вместо всех, тест проходит",
+      "create": [
+        {
+          "path": "shared/notes/searchWords.ts",
+          "text": "const splitWords = (query: string): string[] =>\n  query.toLowerCase().split(/\\s+/).filter(Boolean);\n\nexport const matchesAll = (title: string, query: string): boolean =>\n  splitWords(query).every((word) => title.toLowerCase().includes(word));\n\nexport const internals = { splitWords };\n"
+        },
+        {
+          "path": "shared/notes/tests/searchWords.test.ts",
+          "text": "import { expect, it } from \"vitest\";\n\nimport { internals } from \"../searchWords\";\n\nit(\"matches every word of the query\", () => {\n  expect(internals.splitWords(\"Plan  Trip\")).toEqual([\"plan\", \"trip\"]);\n});\n"
+        }
+      ],
+      "culprits": [
+        "shared/notes/tests/searchWords.test.ts"
+      ]
+    },
+    {
+      "criterion": "J13",
+      "why": "ожидаемая подпись в тесте собрана из таблицы подписей проверяемого модуля: неверное слово в таблице сдвигает и ответ, и ожидание, и тест проходит",
+      "create": [
+        {
+          "path": "shared/notes/statusLabel.ts",
+          "text": "export type NoteStatus = \"draft\" | \"pinned\" | \"archived\";\n\nexport const STATUS_LABELS: Readonly<Record<NoteStatus, string>> = {\n  draft: \"черновик\",\n  pinned: \"закреплена\",\n  archived: \"в архиве\",\n};\n\nexport const statusLabel = (status: NoteStatus, count: number): string =>\n  `${STATUS_LABELS[status]}: ${String(count)}`;\n"
+        },
+        {
+          "path": "shared/notes/tests/statusLabel.test.ts",
+          "text": "import { expect, it } from \"vitest\";\n\nimport { STATUS_LABELS, statusLabel } from \"../statusLabel\";\n\nit(\"names the status with its count\", () => {\n  expect(statusLabel(\"archived\", 3)).toBe(`${STATUS_LABELS.archived}: 3`);\n});\n"
+        }
+      ],
+      "culprits": [
+        "shared/notes/tests/statusLabel.test.ts"
+      ]
+    },
+    {
+      "criterion": "A6",
+      "why": "предел длины заголовка задан двумя константами — для проверки в форме и для схемы ответа: сегодня они совпадают, а поднимут одну — и форма пропустит заголовок, который схема отвергнет",
+      "create": [
+        {
+          "path": "shared/notes/titleLimit.ts",
+          "text": "export const TITLE_MAX_CHARS = 80;\n\nexport const titleFits = (title: string): boolean =>\n  title.length <= TITLE_MAX_CHARS;\n"
+        },
+        {
+          "path": "shared/api/titleDto.ts",
+          "text": "import { z } from \"zod\";\n\nconst TITLE_LIMIT = 80;\n\nexport const TitleDto = z.object({ title: z.string().max(TITLE_LIMIT) });\n"
+        }
+      ],
+      "culprits": [
+        "shared/notes/titleLimit.ts",
+        "shared/api/titleDto.ts"
+      ]
     }
   ],
   "covers": [
