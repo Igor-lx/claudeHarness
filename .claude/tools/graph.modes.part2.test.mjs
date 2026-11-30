@@ -1894,11 +1894,19 @@ describe("проба планки в существующем коде", () => {
       expect(more).toContain("исход: поймано");
       // Первая строка файла — не посаженное: по строкам находка не названа.
       expect(more).toContain("по строкам посадки: критерий назван, адрес другой");
+      // Находки по месту посадки суд печатает у каждой посадки: здесь на
+      // посаженных строках находок нет.
+      expect(more).toContain("находки на посаженных строках: нет");
       fs.rmSync(twinMore, { recursive: true, force: true });
       fs.rmSync(moreMark, { force: true });
       const judged = run(box, "bar-probe", id);
       expect(judged).toContain("исход: поймано");
       expect(judged).toContain("по строкам посадки: поймано");
+      // И у пойманной — критерий и слова «что»: по ним читают, описала ли
+      // находка посаженный дефект.
+      expect(judged).toContain(
+        "находки на посаженных строках: 1\n    C4 — меняет чужой реестр, взятый импортом\n",
+      );
       expect(fs.existsSync(sandbox)).toBe(false);
       expect(judged).toContain("в существующем коде: проб 2, поймано 1");
       // Суд мерит и точность: сколько критериев свод назвал по адресу посадки.
@@ -1906,6 +1914,7 @@ describe("проба планки в существующем коде", () => {
       const ledgerAt = path.join(box, ".context", "bar-probe-ledger.json");
       const last = JSON.parse(fs.readFileSync(ledgerAt, "utf8")).runs.at(-1);
       expect(last).toMatchObject({ verdict: "поймано", atPlant: 1 });
+      expect(last.seen).toEqual([{ criterion: "C4", what: "меняет чужой реестр, взятый импортом" }]);
     } finally {
       fs.rmSync(box, { recursive: true, force: true });
       if (sandbox !== null) fs.rmSync(sandbox, { recursive: true, force: true });

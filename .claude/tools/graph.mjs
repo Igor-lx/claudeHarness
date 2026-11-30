@@ -11629,6 +11629,8 @@ if (mode === "bar-probe") {
     let verdict = refused;
     let atPlant = null;
     let lineVerdict = null;
+    let seen = null;
+    let seenWhere = null;
     if (rows !== null) {
       const planted = culprits.map(plantedName);
       // Адрес строки — первое нарушение, прочие места перечислены в графе
@@ -11673,12 +11675,28 @@ if (mode === "bar-probe") {
       };
       atPlant = new Set(rows.filter(hitsPlanted).map((one) => one.id)).size;
       verdict = judge(hitsPlanted);
-      if (Array.isArray(spans) && spans.some((span) => span !== false))
-        lineVerdict = judge(hitsPlantedLine);
+      const byLines = Array.isArray(spans) && spans.some((span) => span !== false);
+      if (byLines) lineVerdict = judge(hitsPlantedLine);
+      // Находки по месту посадки — у каждой посадки, а не у одного промаха:
+      // «замечено» засчитывает любой критерий, и мёртвый экспорт, который
+      // добавляет сама посадка, встаёт на её строках почти даром. Описала ли
+      // находка посаженный дефект, читают по её словам. Найдено мерой замера
+      // `2026-11-30`.
+      seenWhere = byLines ? "на посаженных строках" : "в файлах посадки";
+      seen = [];
+      for (const one of rows.filter(byLines ? hitsPlantedLine : hitsPlanted))
+        if (!seen.some((s) => s.criterion === one.id && s.what === one.what))
+          seen.push({ criterion: one.id, what: one.what });
     }
     console.log("  исход: " + verdict);
     if (lineVerdict !== null)
       console.log("  по строкам посадки: " + lineVerdict);
+    if (seen !== null) {
+      console.log(
+        "  находки " + seenWhere + ": " + (seen.length === 0 ? "нет" : seen.length),
+      );
+      for (const s of seen) console.log("    " + s.criterion + " — " + s.what);
+    }
     if (found !== null)
       console.log(
         "  находок в своде: " +
@@ -11686,7 +11704,7 @@ if (mode === "bar-probe") {
           ", критериев по адресу посадки: " +
           atPlant,
       );
-    verdicts.push({ plant, verdict, atPlant, lineVerdict });
+    verdicts.push({ plant, verdict, atPlant, lineVerdict, seen });
   }
 
   if (ledgerAt !== null && !machineOnly) {
@@ -11700,11 +11718,12 @@ if (mode === "bar-probe") {
       );
       process.exit(1);
     }
-    for (const { plant, verdict, atPlant, lineVerdict } of verdicts)
+    for (const { plant, verdict, atPlant, lineVerdict, seen } of verdicts)
       book.runs.push({
         criterion: plant.criterion,
         verdict,
         ...(lineVerdict === null ? {} : { lineVerdict }),
+        ...(seen === null ? {} : { seen }),
         kind: plant.kind ?? "новым файлом",
         when: localDay(),
         ...(entries.length > 1 ? { batch: entries.length } : {}),
