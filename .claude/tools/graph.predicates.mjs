@@ -1871,7 +1871,7 @@ export const BAR_FORMS = {
   ],
   E6: [
     "ожидаемый и неожиданный отказ не сетевого внешнего, смешанные в ответе значением без перехвата (`ok ? data : null`), — признаки видят перехват, бросок, пустоту либо `null` из перехвата и обращение в сеть, а у хранилища, разбора и стороннего пакета смешение без перехвата не видно",
-    "отказ, различённый по тексту иначе, чем `.message`, `String(<отказ>)` и `.toString()`: шаблонная строка, имя отказа вне списка (`error`, `err`, `e`, `reason`, `cause`, `failure`) — признак текста отказа видит эти три формы",
+    "отказ, различённый по тексту иначе, чем `.message`, `String(<отказ>)` и `.toString()`: шаблонная строка, имя отказа вне списка (`error`, `err`, `e`, `reason`, `cause`, `failure`) и не пойманное перехватом в этом файле — признак текста отказа видит эти три формы",
   ],
   E7: [
     "отказ не сетевого внешнего без перехвата: хранилище, сторонний пакет, промис без `await` — признаки видят перехват и обращение в сеть, а не отсутствие перехвата у прочего",
@@ -1946,7 +1946,8 @@ export const BAR_FORMS = {
     "оптимизация без запоминания: ручной кэш, перенос работы в воркер, отказ от отрисовки — признак видит `useMemo`, `useCallback`, `memo`, `computed` и `memoize`",
   ],
   H1: [
-    "строка без объяснения, кроме условия на длину, — признак видит только сравнение длины с нулём, истинное либо ложное всегда",
+    "строка без объяснения, кроме условия на длину, — признак видит только сравнение длины либо размера с нулём, истинное либо ложное всегда",
+    "сравнение, где длина входит в выражение (`(xs?.length ?? 0) >= 0`), — признак видит длину и размер прямо у знака сравнения, слева и справа",
   ],
   H3: "закрыто: строкой модели встаёт каждый комментарий кода — ряд, хвост за кодом и комментарий разметки, модуля и теста — и листа стилей, и о каждом спрашивает критерий; ответ на четыре вопроса даёт чтение",
   H4: [
@@ -1957,7 +1958,8 @@ export const BAR_FORMS = {
   ],
   "H6-бис": [
     "функция, названная существительным, — признак проверяет имена булевых",
-    "булево из выражения (`const open = a && b`) и булев вход без пометки типа — признак видит `useState(true|false)`, присваивание литерала и пометку `: boolean`",
+    "булево из выражения (`const open = a && b`) и булев вход без пометки типа — признак видит `useState(true|false)` и `useRef(true|false)`, присваивание литерала объявлением и полем класса с модификатором либо `#` и пометку `: boolean`",
+    "поле класса без модификатора (`loading = false;`) — признак видит поле с модификатором либо закрытое `#`, а объявление без них текстом неотличимо от присваивания",
   ],
   "H6-тер": [
     "сокращение вне словаря и сокращение внутри составного имени (`userCfg`) — словарь сравнивают с именем целиком",
@@ -1968,8 +1970,8 @@ export const BAR_FORMS = {
     "число из законных по настройке (`2` множителем шага) — правило линта пропускает `-1`, `0`, `1` и `2` намеренно",
   ],
   "H7-бис": [
-    "величина с корнем имени вне словаря (`fade`, `elapsed`, `latency`) и величина, которой присвоено выражение, — признак видит корни из словаря и присваивание литерала",
-    "величина параметром функции либо обратного вызова (`(time) => …` у кадра) — признак видит объявление и поле с литералом",
+    "величина с корнем имени вне словаря (`fade`, `elapsed`, `latency`) и величина, которой присвоено выражение, — признак видит корни из словаря и литерал: присваивание, поле класса, умолчание параметра, вход компонента в разметке",
+    "величина параметром функции либо обратного вызова без умолчания (`(time) => …` у кадра) — признак видит объявление, поле и умолчание с литералом",
   ],
   H8: [UNSEEN.witness("абстракция, которая переносит сложность, а не уменьшает её,", "упрощает ли")],
   H6: [
@@ -1978,7 +1980,7 @@ export const BAR_FORMS = {
     "одно понятие под двумя словами — признак видит совпадение слова, а не смысла; второй способ сказать одно спрашивает `H2`",
   ],
   "H8-бис": [
-    "абстракция на внешнем сходстве без параметра-режима строкой: булев флаг, параметр-функция, общий базовый узел, два понятия под одним типом — признак режима видит объединение строк в сигнатуре, а булев параметр спрашивает `A4`",
+    "абстракция на внешнем сходстве без параметра-режима строкой: булев флаг, параметр-функция, общий базовый узел, два понятия под одним типом — признак режима видит объединение строк в сигнатуре, под псевдонимом типа и полем входа компонента, а булев параметр спрашивает `A4`",
   ],
   I1: [
     "естественного места нет, а правка мала — размах считает тронутые узлы, единицы и слои, а не то, сколько придётся тронуть следующей возможности",
@@ -1986,7 +1988,7 @@ export const BAR_FORMS = {
   ],
   I2: [
     "замена внутренностей, которая заставит править потребителей, — модель показывает поверхность и потребителей, а какая часть поверхности — устройство, решает чтение",
-    "потребитель различает отказ по тексту не через поле `message`: `String(error)`, `error.toString()`, сравнение с переменной, взятой из поля раньше, — признак текста отказа видит обращение к `.message` на месте",
+    "потребитель различает отказ по тексту переменной, взятой из поля раньше (`const { message } = error`), — признак текста отказа видит обращение к `.message`, `String(<отказ>)` и `.toString()` на месте",
   ],
   I4: [
     "переиспользуемое знает потребителя через имена его предмета, тексты и условия — модель показывает зависимости и состояние, а знание о потребителе в именах не видно",
@@ -2005,10 +2007,10 @@ export const BAR_FORMS = {
   ],
   J4: [
     "метод проверки вне теста: измеритель, сверка, скрипт замера — признака текста нет",
-    "помощник проверки без булевой пометки ответа и без имени-утверждения, либо не внутри утверждения — признак видит предикат с `: boolean` либо именем на `is` либо `has` и его вызов внутри `expect` и `assert`",
+    "помощник проверки без булевой пометки ответа и без имени-утверждения, либо не внутри утверждения — признак видит предикат с `: boolean` либо именем на `is` либо `has` и его вызов либо ссылку на него внутри `expect` и `assert`, в том числе метода `assert`",
   ],
   J5: [
-    "«значение различает», проверенное без отрицания: два равенства с разными входами — признак видит `.not.toBe` и `.not.toEqual`",
+    "«значение различает», проверенное без отрицания: два равенства с разными входами — признак видит `.not.toBe`, `.not.toEqual` и `assert.notEqual` с родственными",
   ],
   J6: [
     "проверка внутреннего поля и внутреннего состояния, поле, взятое приведением `as unknown as`, — признак видит сверку снимка и подмену",
@@ -2018,7 +2020,7 @@ export const BAR_FORMS = {
     "подмена сети перехватчиком (`msw`, `nock`) — признак этих пакетов не знает",
   ],
   "J9-бис": [
-    "инвариант без пометки `CONSTRAINT`, который держит не копия перед изменяющим методом: максимум у растущего окна, заморозка, `Array.from` либо `structuredClone` перед правкой, — объявленным его делает пометка, а из конструкций признак знает копию разворотом и `slice()`",
+    "инвариант без пометки `CONSTRAINT`, который держит не копия перед изменяющим методом: максимум у растущего окна, заморозка, `Array.from` либо `structuredClone` перед правкой, — объявленным его делает пометка, а из конструкций признак знает копию разворотом, `slice()`, `slice(0)` и `concat()`",
     "тест есть, но держит не инвариант — строка копии называет тесты файла, и «чисто» цитирует одно из названий, а держит ли оно неизменность входа, решает чтение",
   ],
   "J9-тер": [
@@ -3895,11 +3897,11 @@ const OPTIONAL_FROM = 3;
 /** Поиск элемента во всём документе: узел берёт чужую разметку по имени и
  * находит её, только пока её владелец смонтирован раньше. */
 const DOCUMENT_QUERY =
-  /\bdocument\s*\.\s*(?:querySelector\w*|getElements?By\w+)\s*(?:<[^<>()]*>)?\s*\(/g;
+  /\bdocument\s*\.\s*(?:(?:body|documentElement)\s*\.\s*)?(?:querySelector\w*|getElements?By\w+)\s*(?:<[^<>()]*>)?\s*\(/g;
 /** Копия перед изменяющим методом: инвариант «вход не меняется» держится
  * одной конструкцией, и её снос не роняет ничего, кроме теста на вход. */
 const COPY_THEN_MUTATE =
-  /(?:\[\s*\.\.\.\s*[\w$.]+\s*\]|\.\s*slice\s*\(\s*\))\s*\.\s*(sort|reverse|splice)\s*\(/g;
+  /(?:\[\s*\.\.\.\s*[\w$.]+\s*\]|\.\s*slice\s*\(\s*(?:0\s*)?\)|\.\s*concat\s*\(\s*\))\s*\.\s*(sort|reverse|splice)\s*\(/g;
 /** Сравнение с меткой: имя, оператор равенства и строка-слово. `typeof`
  * сравнивает род значения, а не метку. */
 const TAG_COMPARISON =
@@ -4234,9 +4236,17 @@ const codeSignalsOf = (file, text, own) => {
   each(/\bthrow\s+(?:new\s+)?[\w$.]+|\bPromise\s*\.\s*reject\s*\(/g, bare, (m) => at("бросок", m.index, m[0]));
   // Отказ различают по тексту его сообщения: замена текста у узла ломает
   // потребителя без признака (`I2`). Промах свода пробы `2026-11-18`.
-  each(/\.message\s*[!=]=|\.message\s*\.\s*(?:includes|startsWith|match)\s*\(|\bString\s*\(\s*(?:error|err|e|reason|cause|failure)\s*\)\s*\.\s*(?:includes|startsWith|match)\s*\(|\.\s*toString\s*\(\s*\)\s*\.\s*(?:includes|startsWith|match)\s*\(/g, bare, (m) =>
+  // Текст сравнивают и `endsWith`, `indexOf`, `search`, регулярным
+  // выражением и `switch`; `String()` берёт и имя, пойманное перехватом.
+  // Перебор форм `2026-11-30`.
+  each(/\.message\s*[!=]=|\.message\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf|search)\s*\(|\.\s*toString\s*\(\s*\)\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf)\s*\(|\.\s*test\s*\(\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*message\b|\bswitch\s*\(\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*message\s*\)/g, bare, (m) =>
     at("текст отказа", m.index, m[0]),
   );
+  const caughtNames = new Set(["error", "err", "e", "reason", "cause", "failure"]);
+  for (const m of bare.matchAll(/\bcatch\s*\(\s*([\w$]+)/g)) caughtNames.add(m[1]);
+  each(/\bString\s*\(\s*([\w$]+)\s*\)\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf)\s*\(/g, bare, (m) => {
+    if (caughtNames.has(m[1])) at("текст отказа", m.index, m[0]);
+  });
   each(/\bPromise\s*\.\s*(?:all|allSettled|race|any)\s*\(/g, bare, (m) => at("пакет", m.index, m[0]));
   each(/\.\s*forEach\s*\(\s*async\b/g, bare, (m) => at("пакет", m.index, "forEach(async"));
   each(/\b(?:for|while)\s*\(/g, bare, (m) => {
@@ -4492,6 +4502,11 @@ const codeSignalsOf = (file, text, own) => {
     /\bconst\s*\[\s*([\w$]+)\s*,\s*[\w$]+\s*\]\s*=\s*(?:React\s*\.\s*)?useState\s*(?:<\s*boolean\s*>)?\s*\(\s*(?:true|false)\s*\)/g,
     /\b(?:const|let|var)\s+([\w$]+)\s*(?::\s*boolean\s*)?=\s*(?:true|false)\b(?!\s*[&|?])/g,
     /(?<=[\s,({;])([\w$]+)\s*\??\s*:\s*boolean\b/g,
+    // Поле класса с модификатором либо закрытое: `private loading = false`.
+    /(?<![\w$.])(?:private|public|protected|readonly|static)\s+(?:readonly\s+)?([\w$]+)\s*(?::\s*boolean\s*)?=\s*(?:true|false)\b/g,
+    /(?<![\w$])#([\w$]+)\s*(?::\s*boolean\s*)?=\s*(?:true|false)\b/g,
+    // Ссылка, которая держит булево: `const done = useRef(false)`.
+    /\bconst\s+([\w$]+)\s*=\s*(?:React\s*\.\s*)?useRef\s*(?:<\s*boolean\s*>)?\s*\(\s*(?:true|false)\s*\)/g,
   ];
   for (const re of booleans)
     each(re, bare, (m) => {
@@ -4502,27 +4517,41 @@ const codeSignalsOf = (file, text, own) => {
     /\bfunction\s*\*?\s*([\w$]+)/g,
     /\bcatch\s*\(\s*([\w$]+)/g,
     /(?<![\w$.])([\w$]+)\s*=>/g,
+    /(?<![\w$])(?:private|public|protected|readonly|static)\s+(?:readonly\s+)?#?([\w$]+)/g,
   ];
   for (const re of declared)
     each(re, bare, (m) => {
       if (ABBREVIATIONS.has(m[1].toLowerCase()))
         nameHit(m[1], m.index + m[0].indexOf(m[1]), "сокращение");
     });
-  each(/\(([^()]*)\)|\bfunction\s*\*?\s*[\w$]*\s*\(([^()]*)\)/g, bare, (m) => {
-    if (m[1] !== undefined) {
-      const t = afterReturnType(bare, m.index + m[0].length);
-      if (t < 0 || !bare.startsWith("=>", t)) return;
-    }
-    const list = m[1] ?? m[2] ?? "";
-    for (const one of list.split(/[\s,{}[\]:=.]+/))
-      if (ABBREVIATIONS.has(one.toLowerCase()))
-        nameHit(one, m.index + m[0].indexOf(one), "сокращение");
+  // Список параметров — у стрелки, `function` и метода; скобки ищут парой,
+  // и параметр функционального типа `(cb: () => void)` список не рвёт.
+  // Прежде список кончался первой скобкой, а метод без `function` не
+  // читался вовсе. Перебор форм `2026-11-30`.
+  each(/\(/g, bare, (m) => {
+    const q = closeOf(bare, m.index);
+    const t = q < 0 ? -1 : afterReturnType(bare, q + 1);
+    if (t < 0) return;
+    const head = bare.slice(Math.max(0, m.index - 40), m.index);
+    const opens =
+      bare.startsWith("=>", t) ||
+      (bare[t] === "{" && /(?<![\w$.])(?!(?:if|for|while|switch)\b)[\w$]+\s*$/.test(head));
+    if (!opens) return;
+    for (const w of bare.slice(m.index + 1, q).matchAll(/[\w$]+/g))
+      if (ABBREVIATIONS.has(w[0].toLowerCase())) nameHit(w[0], m.index + 1 + w.index, "сокращение");
   });
 
   // --- величина без единицы --------------------------------------------------
   for (const re of [
-    new RegExp("\\b(?:const|let|var)\\s+([\\w$]*" + QUANTITY + ")\\s*(?::[^=\\n]+)?=\\s*-?\\d", "g"),
+    new RegExp(
+      "\\b(?:const|let|var|private|public|protected|readonly|static)\\s+(?:readonly\\s+)?([\\w$]*" + QUANTITY + ")\\s*(?::[^=\\n]+)?=\\s*-?\\d",
+      "g",
+    ),
     new RegExp("(?<=[{,]\\s*)([\\w$]*" + QUANTITY + ")\\s*:\\s*-?\\d", "g"),
+    // Умолчание параметра и вход компонента в разметке: `delay = 300`,
+    // `duration={300}`. Перебор форм `2026-11-30`.
+    new RegExp("(?<=[(,]\\s*)([\\w$]*" + QUANTITY + ")\\s*(?::[^=,)\\n]+)?=\\s*-?\\d", "g"),
+    new RegExp("(?<=\\s)([\\w$]*" + QUANTITY + ")=\\{\\s*-?\\d", "g"),
   ])
     each(re, bare, (m) => {
       if (!nameWordsOf(m[1]).some((word) => UNIT_WORD.test(word)))
@@ -5120,11 +5149,30 @@ const codeSignalsOf = (file, text, own) => {
   // Режим строкой в сигнатуре (`A4`, `H8-бис`): параметр из объединения
   // строк делит функцию на ветки — либо на два понятия под одним именем.
   // Промах свода пробы `2026-11-19`.
-  each(
-    /[(,]\s*([\w$]+)\s*\??\s*:\s*(["'][^"'\n]*["'](?:\s*\|\s*["'][^"'\n]*["'])+)\s*(?=[,)=])/g,
-    plain,
-    (m) => at("режим", m.index + m[0].indexOf(m[1]), m[1] + ": " + m[2].replace(/\s+/g, " ")),
+  // Объединение, разорванное форматтером на строки, начинается чертой;
+  // объединение под псевдонимом типа и поле режима во входе компонента —
+  // тот же режим. Перебор форм `2026-11-30`.
+  const UNION = "(?:\\|\\s*)?([\"'][^\"'\\n]*[\"'](?:\\s*\\|\\s*[\"'][^\"'\\n]*[\"'])+)";
+  const modeAt = (m, name, union) =>
+    at("режим", m.index + m[0].indexOf(name), name + ": " + union.replace(/\s+/g, " "));
+  each(new RegExp("[(,]\\s*([\\w$]+)\\s*\\??\\s*:\\s*" + UNION + "\\s*(?=[,)=])", "g"), plain, (m) =>
+    modeAt(m, m[1], m[2]),
   );
+  const modeAliases = new Map(
+    [...plain.matchAll(new RegExp("\\btype\\s+([\\w$]+)\\s*=\\s*" + UNION + "\\s*;", "g"))].map((m) => [m[1], m[2]]),
+  );
+  each(/[(,]\s*([\w$]+)\s*\??\s*:\s*([\w$]+)\s*(?=[,)=])/g, plain, (m) => {
+    if (modeAliases.has(m[2])) modeAt(m, m[1], m[2] + " = " + modeAliases.get(m[2]));
+  });
+  each(/\}\s*:\s*\{|\b(?:type|interface)\s+[\w$]*Props\b[^{=;]*=?\s*\{/g, bare, (m) => {
+    const open = m.index + m[0].length - 1;
+    const close = closeOf(bare, open);
+    if (close < 0) return;
+    for (const f of plain
+      .slice(open, close)
+      .matchAll(new RegExp("[{;,\\n]\\s*(?:readonly\\s+)?([\\w$]+)\\s*\\??\\s*:\\s*" + UNION, "g")))
+      modeAt({ index: open + f.index, 0: f[0] }, f[1], f[2]);
+  });
   // Число, у которого в этом файле уже есть имя: второе место для одного
   // значения, и разойдутся они при первой правке одного из двух.
   const valueNames = new Map();
@@ -5139,8 +5187,13 @@ const codeSignalsOf = (file, text, own) => {
       if (named !== undefined && named.at !== m.index)
         at("дубль", m.index, m[0] + " — уже " + named.name);
     });
-  // Условие, истинное либо ложное всегда: длина не бывает отрицательной.
-  each(/\.\s*length\s*(?:>=\s*0|>\s*-\s*1|<\s*0)(?![\w.])/g, bare, (m) => at("всегда", m.index, m[0]));
+  // Условие, истинное либо ложное всегда: длина и размер не бывают
+  // отрицательными — и тогда, когда длину пишут справа (`0 <= xs.length`).
+  // Перебор форм `2026-11-30`.
+  each(/\.\s*(?:length|size)\s*(?:>=\s*0|>\s*-\s*1|<\s*0)(?![\w.])/g, bare, (m) => at("всегда", m.index, m[0]));
+  each(/(?<![\w$.])(?:0\s*<=|-\s*1\s*<|0\s*>)\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*(?:length|size)(?![\w$])/g, bare, (m) =>
+    at("всегда", m.index, m[0]),
+  );
   // Несколько эффектов одного узла: результат не смеет зависеть от их порядка.
   const effects = [...bare.matchAll(/\buse(?:Layout)?Effect\s*\(/g)];
   if (effects.length >= 2) at("порядок", effects[0].index, "эффектов " + effects.length);
@@ -5393,8 +5446,15 @@ const EXPECTED_ASSERTS =
 const testSignalsOf = (text, own) => {
   const bare = bareCodeOf(text);
   const { hits, at, line } = signalSink(text);
-  for (const m of bare.matchAll(/\b(?:it|test)(?:\s*\.\s*(?:only|concurrent|skip))?\s*\(/g)) {
-    const p = m.index + m[0].length - 1;
+  // Тест таблицей — `it.each(rows)(name, fn)`: тело во втором вызове.
+  // Перебор форм `2026-11-30`.
+  for (const m of bare.matchAll(/\b(?:it|test)(?:\s*\.\s*(?:only|concurrent|skip))?\s*(?:\.\s*each\s*)?\(/g)) {
+    let p = m.index + m[0].length - 1;
+    if (/\beach\s*\($/.test(m[0])) {
+      const rows = closeOf(bare, p);
+      p = rows < 0 ? -1 : bare.indexOf("(", rows + 1);
+      if (p < 0 || bare.slice(rows + 1, p).trim() !== "") continue;
+    }
     const q = closeOf(bare, p);
     if (q < 0) continue;
     const parts = topLevelParts(bare.slice(p + 1, q), p + 1);
@@ -5404,10 +5464,10 @@ const testSignalsOf = (text, own) => {
       at("тест", m.index, m[0].replace(/\s*\($/, ""), "без утверждения");
   }
   for (const m of bare.matchAll(
-    /\b(?:vi|jest)\s*\.\s*(?:mock|doMock|spyOn|fn|stubGlobal|stubEnv)\s*\(|\bsinon\s*\.\s*\w+\s*\(/g,
+    /\b(?:vi|jest)\s*\.\s*(?:mock|doMock|spyOn|fn|stubGlobal|stubEnv|useFakeTimers|setSystemTime)\s*\(|\bsinon\s*\.\s*\w+\s*\(/g,
   ))
     at("тест", m.index, m[0].replace(/\s*\($/, ""), "подмена");
-  for (const m of bare.matchAll(/\.\s*not\s*\.\s*(?:toBe|toEqual|toStrictEqual)\s*\(/g))
+  for (const m of bare.matchAll(/\.\s*not\s*\.\s*(?:toBe|toEqual|toStrictEqual)\s*\(|\bassert\s*\.\s*not(?:Strict|Deep|DeepStrict)?Equal\s*\(/g))
     at("тест", m.index, m[0].replace(/^\.\s*/, "").replace(/\s*\($/, ""), "различие");
   for (const m of bare.matchAll(/\.\s*toMatch(?:Inline)?Snapshot\s*\(/g))
     at("тест", m.index, "snapshot", "снимок");
@@ -5415,18 +5475,20 @@ const testSignalsOf = (text, own) => {
   // нём (`J4`). Промах свода пробы `2026-11-19`: предикат сравнивал каждый
   // элемент только с первым.
   for (const m of bare.matchAll(
-    /(?<![\w$.])(?:const\s+([\w$]+)\s*=\s*\([^()]*\)\s*(:\s*boolean\s*)?=>|function\s+([\w$]+)\s*\([^()]*\)\s*(:\s*boolean))/g,
+    /(?<![\w$.])(?:const\s+([\w$]+)\s*=\s*(?:<[^<>()]*>\s*)?\([^()]*\)\s*(:\s*boolean\s*)?=>|function\s+([\w$]+)\s*(?:<[^<>()]*>\s*)?\([^()]*\)\s*(:\s*boolean)?)/g,
   )) {
     const name = m[1] ?? m[3];
     if (m[2] === undefined && m[4] === undefined && !/^(?:is|has)[A-Z]/.test(name)) continue;
-    if (new RegExp("\\b(?:expect|assert)\\w*\\s*\\([^;]*" + NAME_START + escapeRe(name) + "\\s*\\(").test(bare))
+    // Утверждение и методом (`assert.ok`), помощник и ссылкой (`every(isX)`).
+    // Перебор форм `2026-11-30`.
+    if (new RegExp("\\b(?:expect|assert)\\w*(?:\\s*\\.\\s*\\w+)*\\s*\\([^;]*" + NAME_START + escapeRe(name) + "\\s*[(),]").test(bare))
       at("тест", m.index + m[0].indexOf(name), name, "помощник");
   }
   // Проверяемое имя проекта, позванное отдельной инструкцией, — результат
   // выброшен: строка исполнена ради покрытия (`J3`). Свод `свод.2-3.3`, промах
   // `419`: ветка поиска шла вызовом, утверждение стояло на пустом запросе.
   if (own !== undefined && own.size > 0)
-    for (const m of bare.matchAll(/(?<=[;{}\n]\s*)(?:await\s+)?([A-Za-z_$][\w$]*)\s*\([^;\n]*\)\s*;/g))
+    for (const m of bare.matchAll(/(?<=[;{}\n]\s*)(?:await\s+)?([A-Za-z_$][\w$]*)(?:\s*\.\s*[\w$]+)*\s*\([^;\n]*\)\s*;/g))
       if (own.has(m[1])) at("тест", m.index, m[1], "вызов без утверждения");
   // Ожидаемое, взятое из проверяемого кода — его функцией либо константой,
   // — сдвигается вместе с кодом: тест сверяет код с ним самим. Имена
@@ -6986,7 +7048,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.css\n.a:focus { outline: 0; }", "1:стиль/без фокуса"],
   ["signalsSummary", "src/tests/a.test.ts\nimport { add, LIMIT } from \"../add\";\nexpect(add(a, b)).toStrictEqual(LIMIT);\nexpect(add(a, b)).toBeCloseTo(LIMIT);\nexpect(add(a, b)).toMatchObject(LIMIT);\nexpect(add(a, b)).toContain(LIMIT);\nexpect(add(a, b)).toContainEqual(LIMIT);\nexpect(add(a, b)).toHaveLength(LIMIT);\nexpect(add(a, b)).toHaveProperty(LIMIT);\nexpect(add(a, b)).toMatch(LIMIT);\nexpect(add(a, b)).toHaveBeenCalledWith(LIMIT);\nexpect(add(a, b)).toHaveBeenLastCalledWith(LIMIT);\nexpect(add(a, b)).toHaveReturnedWith(LIMIT);\nexpect(add(a, b)).toBeGreaterThan(LIMIT);\nexpect(add(a, b)).toBeGreaterThanOrEqual(LIMIT);\nexpect(add(a, b)).toBeLessThan(LIMIT);\nexpect(add(a, b)).toBeLessThanOrEqual(LIMIT);", "2:тест/ожидание из кода;3:тест/ожидание из кода;4:тест/ожидание из кода;5:тест/ожидание из кода;6:тест/ожидание из кода;7:тест/ожидание из кода;8:тест/ожидание из кода;9:тест/ожидание из кода;10:тест/ожидание из кода;11:тест/ожидание из кода;12:тест/ожидание из кода;13:тест/ожидание из кода;14:тест/ожидание из кода;15:тест/ожидание из кода;16:тест/ожидание из кода"],
   ["signalsSummary", "src/tests/a.test.ts\nimport { add, LIMIT } from \"../add\";\nexpect(spy).toHaveBeenNthCalledWith(first, LIMIT);\nexpect(spy).toHaveBeenCalledWith(first, LIMIT);\nexpect(add(a, b)).toBeCloseTo(value, LIMIT);", "2:тест/ожидание из кода;3:тест/ожидание из кода"],
-  ["signalsSummary", "src/tests/a.test.ts\nimport { add, LIMIT } from \"../add\";\nassert.strictEqual(add(a, b), LIMIT);\nassert.deepEqual(add(a, b), LIMIT);\nassert.deepStrictEqual(add(a, b), LIMIT);\nassert.notEqual(add(a, b), LIMIT);\nassert.notStrictEqual(add(a, b), LIMIT);", "2:тест/ожидание из кода;3:тест/ожидание из кода;4:тест/ожидание из кода;5:тест/ожидание из кода;6:тест/ожидание из кода"],
+  ["signalsSummary", "src/tests/a.test.ts\nimport { add, LIMIT } from \"../add\";\nassert.strictEqual(add(a, b), LIMIT);\nassert.deepEqual(add(a, b), LIMIT);\nassert.deepStrictEqual(add(a, b), LIMIT);\nassert.notEqual(add(a, b), LIMIT);\nassert.notStrictEqual(add(a, b), LIMIT);", "5:тест/различие;6:тест/различие;2:тест/ожидание из кода;3:тест/ожидание из кода;4:тест/ожидание из кода;5:тест/ожидание из кода;6:тест/ожидание из кода"],
   ["signalsSummary", "src/tests/a.test.ts\ntest(\"runs\", () => {\n  run();\n});\nit.only(\"runs\", () => {\n  run();\n});\nit.concurrent(\"runs\", () => {\n  run();\n});\nit.skip(\"runs\", () => {\n  run();\n});", "1:тест/без утверждения;4:тест/без утверждения;7:тест/без утверждения;10:тест/без утверждения"],
   ["signalsSummary", "src/tests/a.test.ts\nit(\"runs\", () => {\n  assert(ok());\n});\nit(\"goes\", () => {\n  value.should.equal(expected);\n});", ""],
   ["signalsSummary", "src/tests/a.test.ts\njest.mock(\"../a\");\nvi.doMock(\"../a\");\nvi.spyOn(api, \"load\");\nexport const stub = vi.fn();\nvi.stubGlobal(\"fetch\", stub);\nvi.stubEnv(\"MODE\", \"test\");\nsinon.stub(api, \"load\");", "1:тест/подмена;2:тест/подмена;3:тест/подмена;4:тест/подмена;5:тест/подмена;6:тест/подмена;7:тест/подмена"],
@@ -7081,8 +7143,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const watch = (savedAt: number) => {\n  const onShown = (event: Event) => {\n    document.title = String(savedAt) + event.type;\n  };\n  document.addEventListener(\"visibilitychange\", onShown);\n};", "3:внешнее/документ"],
   ["signalsSummary", "src/a.ts\nexport const tick = (clock: C) => {\n  const step = () => clock.now;\n  setInterval(step, 10);\n};", "1:целое;3:замыкание"],
   // Ссылка — флаг первого прохода (`M1`).
-  ["signalsSummary", "src/a.ts\nexport const useOnce = (show: () => void) => {\n  const seenRef = useRef(false);\n  useEffect(() => {\n    if (seenRef.current) return;\n    seenRef.current = true;\n    show();\n  }, [show]);\n};", "2:проход"],
-  ["signalsSummary", "src/a.ts\nexport const useLive = () => {\n  const liveRef = useRef(false);\n  useEffect(() => {\n    liveRef.current = false;\n  }, []);\n};", "3:однократно"],
+  ["signalsSummary", "src/a.ts\nexport const useOnce = (show: () => void) => {\n  const seenRef = useRef(false);\n  useEffect(() => {\n    if (seenRef.current) return;\n    seenRef.current = true;\n    show();\n  }, [show]);\n};", "2:имя/булево;2:проход"],
+  ["signalsSummary", "src/a.ts\nexport const useLive = () => {\n  const liveRef = useRef(false);\n  useEffect(() => {\n    liveRef.current = false;\n  }, []);\n};", "2:имя/булево;3:однократно"],
   // Отмена, которую читают (`E9`).
   ["signalsSummary", "src/a.ts\nexport const each = async (urls: string[], signal: AbortSignal) => {\n  if (signal.aborted) return;\n  signal.throwIfAborted();\n};", "1:отмена;2:отмена;3:отмена"],
   ["signalsSummary", "src/a.ts\nexport const stop = (controller: AbortController) => controller.abort();", ""],
@@ -7097,7 +7159,7 @@ export const PREDICATE_CASES = [
   ["nameStemsSummary", "renderingHTMLDocuments", "render;document"],
   ["nameStemsSummary", "id_note", ""],
   ["signalsSummary", "src/tests/a.test.ts\nconst hasNote = (xs: number[]) => xs.length > 0;\nconst inOrder = (xs: number[]): boolean => xs.length > 1;\nfunction sameSize(a: number[], b: number[]): boolean {\n  return a.length === b.length;\n}\nit(\"orders\", () => {\n  expect(hasNote([1]) && inOrder([1, 2]) && sameSize([1], [2])).toBe(true);\n});", "1:тест/помощник;2:тест/помощник;3:тест/помощник"],
-  ["signalsSummary", "src/a.ts\nexport const useFirst = () => {\n  const freshRef = useRef(true);\n  useEffect(() => {\n    freshRef.current = false;\n  }, []);\n};", "3:однократно;2:проход"],
+  ["signalsSummary", "src/a.ts\nexport const useFirst = () => {\n  const freshRef = useRef(true);\n  useEffect(() => {\n    freshRef.current = false;\n  }, []);\n};", "2:имя/булево;3:однократно;2:проход"],
   ["signalsSummary", "src/a.ts\nexport const follow = (store: S, bus: B, snapshot: N) => {\n  const onChange = () => snapshot.id;\n  const onPing = () => {\n    const now = new Date();\n    document.title = String(now.valueOf);\n  };\n  const onPong = () => snapshot.title;\n  store.subscribe(onChange);\n  bus.on(\"ping\", onPing);\n  bus.on(\"pong\", onPong);\n};", "5:внешнее/документ;4:время;8:замыкание;10:замыкание"],
   ["signalsSummary", "src/tests/a.test.ts\nconst noteOf = (id: string) => ({ id });\nit(\"keeps\", () => {\n  expect(keep(noteOf(\"a\"))).toEqual({ id: \"a\" });\n});", ""],
   // --- оформление: счёт рядом с оформлением строки ответа (`A1-тер`) ---
@@ -7147,7 +7209,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const MODES = [\"on\", \"off\"] as const;", ""],
   ["signalsSummary", "src/a.ts\nexport const a = (url: string) => ky.get(url);\nexport const b = (url: string) => ky(url);", "1:внешнее/сеть;2:внешнее/сеть"],
   ["signalsSummary", "src/a.ts\nexport const a = (): string => navigator.language;\nexport const b = (): readonly string[] => navigator.languages;\nexport const c = (): boolean => navigator.onLine;\nexport const d = () => navigator.geolocation;\nexport const e = () => navigator.connection;\nexport const f = (): string => navigator.userAgent;\nexport const g = (): boolean => window.matchMedia(QUERY).matches;\nconst QUERY = \"(prefers-reduced-motion: reduce)\";", "1:внешнее/окружение;2:внешнее/окружение;3:внешнее/окружение;4:внешнее/окружение;5:внешнее/окружение;6:внешнее/окружение;7:внешнее/окружение"],
-  ["signalsSummary", "src/a.ts\nexport const a = (error: unknown) => String(error).includes(\"x\");\nexport const b = (err: unknown) => String(err).startsWith(\"x\");\nexport const c = (e: unknown) => String(e).match(/x/);\nexport const d = (reason: unknown) => String(reason).includes(\"x\");\nexport const f = (cause: unknown) => String(cause).includes(\"x\");\nexport const g = (failure: unknown) => String(failure).includes(\"x\");\nexport const h = (x: Error) => x.toString().includes(\"x\");\nexport const i = (x: Error) => x.toString().startsWith(\"x\");\nexport const j = (x: Error) => x.toString().match(/x/);", "1:внешнее/неизвестное;2:внешнее/неизвестное;3:внешнее/неизвестное;4:внешнее/неизвестное;5:внешнее/неизвестное;6:внешнее/неизвестное;1:текст отказа;2:текст отказа;3:текст отказа;4:текст отказа;5:текст отказа;6:текст отказа;7:текст отказа;8:текст отказа;9:текст отказа;2:имя/сокращение"],
+  ["signalsSummary", "src/a.ts\nexport const a = (error: unknown) => String(error).includes(\"x\");\nexport const b = (err: unknown) => String(err).startsWith(\"x\");\nexport const c = (e: unknown) => String(e).match(/x/);\nexport const d = (reason: unknown) => String(reason).includes(\"x\");\nexport const f = (cause: unknown) => String(cause).includes(\"x\");\nexport const g = (failure: unknown) => String(failure).includes(\"x\");\nexport const h = (x: Error) => x.toString().includes(\"x\");\nexport const i = (x: Error) => x.toString().startsWith(\"x\");\nexport const j = (x: Error) => x.toString().match(/x/);", "1:внешнее/неизвестное;2:внешнее/неизвестное;3:внешнее/неизвестное;4:внешнее/неизвестное;5:внешнее/неизвестное;6:внешнее/неизвестное;7:текст отказа;8:текст отказа;9:текст отказа;1:текст отказа;2:текст отказа;3:текст отказа;4:текст отказа;5:текст отказа;6:текст отказа;2:имя/сокращение"],
   ["signalsSummary", "src/a.ts\nexport const a = (data: { readonly tags?: string[] } | undefined) => data?.tags ?? [];\nexport const b = (load: () => string[] | undefined) => load() ?? [];\nexport const c = (load: () => string | undefined) => load() ?? null;\nexport const d = ({ tags = [] }: { readonly tags?: string[] }) => tags;\nexport const e = ({ meta = {} }: { readonly meta?: object }) => meta;\nexport const f = ({ title = \"\" }: { readonly title?: string }) => title;", "1:целое;1:пустота/умолчание;2:пустота/умолчание;3:пустота/умолчание;4:пустота/умолчание;5:пустота/умолчание;6:пустота/умолчание"],
   ["signalsSummary", "src/a.ts\nexport async function a(api: Api) {\n  await api.put(1);\n  await api.patch(1);\n  await api.delete(1);\n  await api.remove(1);\n  await api.save(1);\n  await api.send(1);\n  await api.submit(1);\n  await api.create(1);\n  await api.update(1);\n  await api.add(1);\n  await api.insert(1);\n  await api.upsert(1);\n  await api.read(1);\n}\ntype Api = Record<string, (n: number) => Promise<void>>;", "2:полёт;3:полёт;4:полёт;5:полёт;6:полёт;7:полёт;8:полёт;9:полёт;10:полёт;11:полёт;12:полёт;13:полёт"],
   ["signalsSummary", "src/a.ts\nexport const a = (reply: { status: number }) => reply.status === STATUS_OK;\nexport const b = (reply: { ok: boolean }) => reply.ok;\nconst STATUS_OK = 200;", "2:имя/булево;1:целое;2:целое;1:статус;2:статус"],
@@ -7906,6 +7968,19 @@ export const PREDICATE_CASES = [
   ["scopeKindsOfStyle", "  animation: spin 1s linear;", "N/анимация в стилях"],
   ["scopesImplied", "K/сеть", "L"],
   ["scopesImplied", "K/хранилище", ""],
+  // Перебор форм по всей планке `2026-11-30`, разделы H, I, J.
+  ["signalsSummary","src/a.ts\nexport const a = (xs: string[], seen: Set<string>) => {\n  if (xs.length >= 0) return 1;\n  if (seen.size >= 0) return 2;\n  if (0 <= xs.length) return 3;\n  if (-1 < seen.size) return 4;\n  if (0 > xs.length) return 5;\n  return 0;\n};","2:страж;3:страж;4:страж;6:страж;2:всегда;3:всегда;4:всегда;5:всегда;6:всегда"],
+  ["signalsSummary","src/a.ts\nexport class Flags {\n  private loading = false;\n  static enabled = true;\n  public shown = false;\n  protected busy = true;\n  readonly ready = false;\n  #open = true;\n  #shut = false;\n}\nexport const useFlags = () => {\n  const done = useRef(false);\n  const live = useRef(true);\n  return { done, live };\n};","2:имя/булево;3:имя/булево;4:имя/булево;5:имя/булево;6:имя/булево;7:имя/булево;8:имя/булево;11:имя/булево;12:имя/булево"],
+  ["signalsSummary","src/a.ts\nexport class Client {\n  private cfg = 1;\n  public tmp = 2;\n  protected buf = 3;\n  readonly ctx = 4;\n  static opts = 5;\n}","2:имя/сокращение;3:имя/сокращение;4:имя/сокращение;5:имя/сокращение;6:имя/сокращение"],
+  ["signalsSummary","src/a.ts\nexport const scan = (state: State): number => {\n  if (state.ctx) {\n    return 1;\n  }\n  while (state.buf) {\n    return 2;\n  }\n  switch (state.cmd) {\n    default:\n      return 3;\n  }\n  for (; state.idx; ) {\n    return 4;\n  }\n};",""],
+  ["signalsSummary","src/a.ts\nexport class Log {\n  write(msg: string, later: (cb: () => void) => void): string {\n    return msg;\n  }\n}","2:имя/сокращение;2:имя/сокращение"],
+  ["signalsSummary","src/a.ts\nexport class Poller {\n  private interval = 1000;\n}\nexport const later = (run: () => void, delay = 300): void => {\n  setTimeout(run, delay);\n};\nexport const Hint = () => <Fade duration={300}>hint</Fade>;","2:величина;4:величина;7:величина"],
+  ["signalsSummary","src/a.tsx\ntype Style = \"short\" | \"long\";\nexport const a = (stamp: number, style: Style): string => String(stamp) + style;\nexport const b = (\n  stamp: number,\n  look:\n    | \"wide\"\n    | \"narrow\",\n): string => String(stamp) + look;\nexport const C = ({ tone }: { readonly tone: \"soft\" | \"loud\" }) => <p>{tone}</p>;\ntype DProps = { size: \"s\" | \"m\" };\ninterface EProps {\n  shape: \"round\" | \"square\";\n}","5:режим;2:режим;9:режим;10:режим;12:режим"],
+  ["signalsSummary","src/a.ts\nexport const a = (e: Error) => e.message.endsWith(\"x\");\nexport const b = (e: Error) => e.message.indexOf(\"x\");\nexport const c = (e: Error) => e.message.search(/x/);\nexport const d = (e: Error) => e.toString().endsWith(\"x\");\nexport const f = (e: Error) => e.toString().indexOf(\"x\");\nexport const g = (e: Error) => /x/.test(e.message);\nexport const h = (e: Error) => {\n  switch (e.message) {\n    default:\n      return 0;\n  }\n};\nexport const i = (run: () => void) => {\n  try {\n    run();\n  } catch (ex) {\n    return String(ex).endsWith(\"x\") || String(ex).indexOf(\"x\") > 0;\n  }\n};","1:текст отказа;2:текст отказа;3:текст отказа;4:текст отказа;5:текст отказа;6:текст отказа;8:текст отказа;17:текст отказа;17:текст отказа"],
+  ["signalsSummary","src/a.ts\nexport const a = () => document.body.querySelector(\".x\");\nexport const b = () => document.documentElement.getElementsByClassName(\"x\");","1:внешнее/документ;2:внешнее/документ;1:документ;2:документ"],
+  ["signalsSummary","src/a.ts\nexport const a = (xs: number[]) => xs.slice(0).sort();\nexport const b = (xs: number[]) => xs.concat().reverse();","1:копия;2:копия;2:добавление"],
+  ["signalsSummary","src/tests/a.test.ts\nit.each([1, 2])(\"runs %i\", (n) => {\n  JSON.parse(String(n));\n});\nvi.useFakeTimers();\nvi.setSystemTime(0);\nassert.notDeepEqual([1], [2]);\nassert.notDeepStrictEqual([1], [2]);","1:тест/без утверждения;4:тест/подмена;5:тест/подмена;6:тест/различие;7:тест/различие"],
+  ["signalsSummary","src/tests/a.test.ts\nimport * as notes from \"../notes\";\nfunction isAscending<T>(xs: T[]) {\n  return xs.length > 0;\n}\nconst isPositive = (x: number): boolean => x >= 0;\nit(\"x\", () => {\n  notes.appendNote(\"x\");\n  assert.ok(isAscending([1]));\n  expect([1].every(isPositive)).toBe(true);\n});","2:тест/помощник;5:тест/помощник;7:тест/вызов без утверждения"],
 ];
 
 /**
