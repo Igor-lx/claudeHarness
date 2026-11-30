@@ -1301,6 +1301,57 @@ describe("проба планки: выбор, пачка, вид файла и 
     }
   }, 300000);
 
+  it("пачка садит каждую посадку, которую проект вмещает: файл роли оставляет место прикрытию, порядок подбирается", () => {
+    const box = seatEmpty("probacrowd-");
+    const outs = [];
+    try {
+      const book = {
+        plants: [
+          {
+            criterion: "A3",
+            why: "постоянный довод",
+            into: [{ text: "export const zzCrowdOne = (k) => k;", ts: "export const zzCrowdOne = (k: number): number => k;" }],
+          },
+          {
+            criterion: "B1",
+            why: "булев довод",
+            into: [
+              { role: "первый", file: "разметка", text: "export const zzCrowdTwo = (on) => on;", ts: "export const zzCrowdTwo = (on: boolean): boolean => on;" },
+              { role: "второй", file: "разметка", text: "export const zzCrowdThree = (on) => on;", ts: "export const zzCrowdThree = (on: boolean): boolean => on;" },
+            ],
+          },
+        ],
+        covers: [{ file: "модуль", text: "export const zzCrowdShield = () => 1;", ts: "export const zzCrowdShield = (): number => 1;" }],
+      };
+      fs.writeFileSync(path.join(box, ".claude", "tools", "bar-probes.json"), JSON.stringify(book));
+      // Модуль в проекте один, и прикрытие встаёт только в него: роль, взявшая
+      // его первой, оставляла посадку несаженной на этих зёрнах.
+      for (const seed of [1, 6, 8]) {
+        const out = runIn(box, "bar-probe", "--batch=A3", `--seed=${seed}`);
+        outs.push(out);
+        expect(out, `зерно ${seed}`).toContain("пачка: посадок 1");
+      }
+      // Второй модуль: `A3`, взявший разметку первым, оставлял `B1` без двух
+      // файлов разметки на этих зёрнах, хотя в обратном порядке садятся обе.
+      fs.mkdirSync(path.join(box, "src", "shared", "zzCrowd"), { recursive: true });
+      fs.writeFileSync(path.join(box, "src", "shared", "zzCrowd", "zzCrowd.ts"), "export const zzCrowdBase = (): number => 1;\n");
+      for (const seed of [2, 3, 4, 5]) {
+        const out = runIn(box, "bar-probe", "--batch=A3,B1", `--seed=${seed}`);
+        outs.push(out);
+        expect(out, `зерно ${seed}`).toContain("пачка: посадок 2");
+        expect(out).not.toContain("не вместились");
+      }
+    } finally {
+      fs.rmSync(box, { recursive: true, force: true });
+      for (const out of outs) {
+        const sandbox = /песочница: (.+)/.exec(out)?.[1]?.trim();
+        if (sandbox !== undefined) fs.rmSync(sandbox, { recursive: true, force: true });
+        const markAt = marked(out);
+        if (markAt !== null) fs.rmSync(markAt, { force: true });
+      }
+    }
+  }, 300000);
+
   it("номер и критерий выбирают посадку; посадки с таким выбором нет — так и сказано", () => {
     const box = seatEmpty("probapick-");
     const leftovers = [];

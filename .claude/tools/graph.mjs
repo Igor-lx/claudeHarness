@@ -11087,19 +11087,22 @@ if (mode === "bar-probe") {
       }
       return null;
     };
+    // Файл роли выбирают так, чтобы прикрытию осталось место: первый
+    // свободный файл бывал последним, куда прикрытие встаёт, и посадка
+    // не садилась, хотя другой файл её вмещал. Перебор форм задачи 1-тер.
     const rolesOf = (p, busy) => {
       const taken = new Set(busy);
       const roleFile = new Map();
       const first = blamedOf(p)[0];
       for (const one of p.into) {
         const role = one.role ?? "виновник";
-        const f = freeFor(
-          one,
-          taken,
-          (x) =>
-            p.change !== "сосед" ||
-            role !== first ||
-            nearCoverOf(x, new Set([...taken, x])) !== null,
+        const f = freeFor(one, taken, (x) =>
+          p.change === "сосед"
+            ? role !== first || nearCoverOf(x, new Set([...taken, x])) !== null
+            : p.change === "удаление" ||
+              covers.some(
+                (c) => freeFor(c, new Set([...taken, x])) !== undefined,
+              ),
         );
         if (f === undefined) return null;
         taken.add(f);
@@ -11178,7 +11181,6 @@ if (mode === "bar-probe") {
       // критериев и строка на каждый — оплачивается раз. Критерий, названный
       // словом, в пачке не повторяется: у критерия приложения одна строка на
       // работу. Файлы посадок не пересекаются.
-      const made = new Set();
       const asked = [
         ...new Set(
           wantBatch
@@ -11189,25 +11191,61 @@ if (mode === "bar-probe") {
       ];
       // Номер в пачке — сама посадка книги: тест машинных посадок сажает
       // каждую, а не одну случайную на критерий.
-      for (const c of asked) {
-        const byNumber = /^[0-9]+$/.test(c);
-        const options = plants.filter(
-          (p) =>
-            (byNumber ? p.number === Number(c) : p.criterion === c) &&
-            fits(p, busy, made) !== null,
-        );
-        if (options.length === 0) {
-          unfit.push(c);
-          continue;
+      const matches = (p, c) =>
+        /^[0-9]+$/.test(c) ? p.number === Number(c) : p.criterion === c;
+      const attempt = (order) => {
+        usedCovers.clear();
+        let taken = new Set();
+        const made = new Set();
+        const got = [];
+        const left = [];
+        for (const c of order) {
+          const options = plants.filter(
+            (p) => matches(p, c) && fits(p, taken, made) !== null,
+          );
+          if (options.length === 0) {
+            left.push(c);
+            continue;
+          }
+          const plant = options[Math.floor(random() * options.length)];
+          const roles = fits(plant, taken, made);
+          taken = roles.taken;
+          if (roles.near !== undefined) usedCovers.add(roles.near[0]);
+          for (const one of createsOf(plant)) made.add(one.path);
+          for (const m of plant.move ?? []) made.add(m.to);
+          got.push({ c, plant, roleFile: roles.roleFile, near: roles.near });
         }
-        const plant = options[Math.floor(random() * options.length)];
-        const roles = fits(plant, busy, made);
-        busy = roles.taken;
-        if (roles.near !== undefined) usedCovers.add(roles.near[0]);
-        for (const one of createsOf(plant)) made.add(one.path);
-        for (const m of plant.move ?? []) made.add(m.to);
-        chosen.push({ plant, roleFile: roles.roleFile, near: roles.near });
+        return { got, left, taken, used: new Set(usedCovers) };
+      };
+      // Подбор жадный: посадка, взявшая файл первой, оставляла соседней
+      // пачки без места, хотя в другом порядке садились все. Порядок
+      // перебирается, пока не сядет каждая, что садится одна; посадка,
+      // которой не вмещает и пустой проект, повтора не стоит. Перебор форм
+      // задачи 1-тер: пачка в соседе садила `9` из `12`.
+      const alone = (c) => {
+        usedCovers.clear();
+        return plants.some(
+          (p) => matches(p, c) && fits(p, new Set(), new Set()) !== null,
+        );
+      };
+      const BATCH_ORDERS = 200;
+      let best = attempt(asked);
+      const crowded = best.left.filter(alone);
+      for (
+        let k = 0;
+        k < BATCH_ORDERS && best.left.some((c) => crowded.includes(c));
+        k += 1
+      ) {
+        const next = attempt(shuffle([...asked]));
+        if (next.left.length < best.left.length) best = next;
       }
+      busy = best.taken;
+      usedCovers.clear();
+      for (const one of best.used) usedCovers.add(one);
+      const rank = (c) => asked.indexOf(c);
+      for (const { c, ...one } of best.got.sort((x, y) => rank(x.c) - rank(y.c)))
+        chosen.push(one);
+      unfit.push(...best.left.sort((x, y) => rank(x) - rank(y)));
       if (chosen.length === 0)
         notPlanted("Ни один критерий пачки не вместился: " + unfit.join(", ") + ".");
     }
