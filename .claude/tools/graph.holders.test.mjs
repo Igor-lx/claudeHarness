@@ -131,6 +131,16 @@ const SAMPLES = [
   sample("K2", "данные элемента документа", "src/shared/a.ts", "export const savedId = (): string => document.querySelector<HTMLElement>(\"#app\")?.dataset.id ?? \"\";"),
   sample("K2", "заголовок документа как вход", "src/shared/a.ts", "export const tabName = (): string => document.title.trim();"),
   sample("K2", "значение поля документа по id", "src/shared/a.ts", "export const typed = (): string => (document.getElementById(\"q\") as HTMLInputElement).value;"),
+  sample("K1", "диалог окна голым именем", "src/shared/a.ts", "export const warn = (text: string): void => {\n  alert(text);\n};"),
+  sample("K1", "подтверждение окна голым именем", "src/shared/a.ts", "export const sure = (text: string): boolean => confirm(text);"),
+  sample("K1", "открытие окна голым именем", "src/shared/a.ts", "export const openHelp = (href: string): void => {\n  open(href, \"_blank\");\n};"),
+  sample("K1", "печать окна голым именем", "src/shared/a.ts", "export const printPage = (): void => {\n  print();\n};"),
+  sample("K1", "диалог окна через globalThis", "src/shared/a.ts", "export const warn = (text: string): void => {\n  globalThis.alert(text);\n};"),
+  sample("K1", "печать окна через self", "src/shared/a.ts", "export const printPage = (): void => {\n  self.print();\n};"),
+  sample("K1", "корень документа деструктуризацией", "src/shared/a.ts", "export const freeze = (): void => {\n  const { body } = document;\n  body.classList.add(\"frozen\");\n};"),
+  sample("K1", "открытие окна деструктуризацией", "src/shared/a.ts", "export const openHelp = (href: string): void => {\n  const { open } = window;\n  open(href);\n};"),
+  sample("K2", "ввод из диалога окна голым именем", "src/shared/a.ts", "export const askAge = (): number => Number(prompt(\"age\"));"),
+  sample("K2", "текст выделения голым именем", "src/shared/a.ts", "export const quote = (): string => getSelection()?.toString() ?? \"\";"),
 ];
 
 describe("держатели спрашивают свой критерий на каждой форме", () => {

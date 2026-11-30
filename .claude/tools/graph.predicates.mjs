@@ -1535,7 +1535,7 @@ const UNSEEN = {
   dynamic:
     "ребро через `import()` и `require` с адресом-значением либо шаблоном, чьё начало не путь, — граф видит адрес строкой и шаблон с постоянным путём в начале, а не значение переменной; такие места `dead`, `blast` и `brief` называют оговоркой",
   outside:
-    "внешнее, которого нет в образце: клиенты сети кроме `fetch`, `axios` и `ky`, `navigator` помимо языка, сети, местоположения, соединения, строки агента и буфера обмена, `document` и `window` в файле разметки, а в файле логики — помимо создания, поиска и корня элементов, заголовка, `execCommand`, открытия, печати и диалогов окна, ответ стороннего пакета — образец перечисляет вызовы, а не род; поиск в документе из файла разметки спрашивает строка «документ», но о порядке и чужой разметке, а не о порте",
+    "внешнее, которого нет в образце: клиенты сети кроме `fetch`, `axios` и `ky`, `navigator` помимо языка, сети, местоположения, соединения, строки агента и буфера обмена, `document` и `window` в файле разметки, а в файле логики — помимо создания, поиска и корня элементов, заголовка, `execCommand`, открытия, печати и диалогов окна, голый вызов окна в файле, где то же имя объявлено, взято импортом, стоит параметром либо ключом, ответ стороннего пакета — образец перечисляет вызовы, а не род; поиск в документе из файла разметки спрашивает строка «документ», но о порядке и чужой разметке, а не о порте",
   wrapper:
     "внешнее через обёртку проекта, взятую импортом (`api.get`, `storage.read`), либо через хранилище, пришедшее входом (`store.getItem`), — обращение видно там, где их создают, а в логике, которая их зовёт, его нет",
   network:
@@ -3634,7 +3634,24 @@ const OUTSIDE_KINDS = [
  * адрес объекта. Встаёт только в файле логики — в файле разметки это дело
  * представления. Промах свода задачи 1-тер `678`: выгрузка в общем слое. */
 const BROWSER_CALL =
-  /\bdocument\s*\.\s*(?:create\w+|body|head|documentElement|title|activeElement|visibilityState|execCommand|querySelector(?:All)?|getElements?By\w+)\b|\bURL\s*\.\s*(?:create|revoke)ObjectURL\b|\bwindow\s*\.\s*(?:open|print|alert|confirm|prompt|getSelection)\b/g;
+  /\bdocument\s*\.\s*(?:create\w+|body|head|documentElement|title|activeElement|visibilityState|execCommand|querySelector(?:All)?|getElements?By\w+)\b|\bURL\s*\.\s*(?:create|revoke)ObjectURL\b|\bwindow\s*\.\s*(?:open|print|alert|confirm|prompt|getSelection)\b|\{[^{}]*\}\s*=\s*(?:[\w$]+\s*\.\s*)?(?:document|window)\b(?!\s*\.)/g;
+/** Вызов окна голым именем либо через `globalThis` и `self`: имя приёмника
+ * либо вызова, которое файл связал сам, — своя функция, а не окно. Перебор
+ * форм задачи 1-тер `2026-11-30`. */
+const WINDOW_CALL =
+  /(?<!\$|\.\s*)(?:\b(globalThis|self)\s*\.\s*)?\b(open|print|alert|confirm|prompt|getSelection)\s*\(/g;
+const boundIn = (code, name) =>
+  new RegExp(
+    "\\b(?:const|let|var|function\\*?|class)\\s+(?:[\\[{][^\\]}=]*?)?\\b" +
+      name +
+      "\\b|\\bimport\\b[^;]*?\\b" +
+      name +
+      "\\b[^;]*?\\bfrom\\b|[(,{]\\s*" +
+      name +
+      "\\s*[:,)}=?]",
+  ).test(code);
+const windowCallsOf = (code) =>
+  [...code.matchAll(WINDOW_CALL)].filter((m) => !boundIn(code, m[1] ?? m[2]));
 /** Подписка на сообщение: имя события стоит строкой, и код без строк его не
  * показывает — образец читают по коду, где строки на месте. */
 const MESSAGE_LISTEN = /\baddEventListener\s*\(\s*["']message["']/g;
@@ -4052,7 +4069,10 @@ const codeSignalsOf = (file, text, own) => {
     at("внешнее", m.index, "message", "сообщение");
     outsideKinds.add("сообщение");
   });
-  if (!markup) each(BROWSER_CALL, bare, (m) => at("внешнее", m.index, m[0], "документ"));
+  if (!markup) {
+    each(BROWSER_CALL, bare, (m) => at("внешнее", m.index, m[0], "документ"));
+    for (const m of windowCallsOf(bare)) at("внешнее", m.index, m[0], "документ");
+  }
   for (const [mark, re] of WRITE_KINDS)
     each(re, bare, (m) => at("запись", m.index, m[0], mark));
   each(WRITE_METHOD, plain, (m) => at("запись", m.index, m[0], "сеть"));
@@ -5118,6 +5138,8 @@ const codeSignalsOf = (file, text, own) => {
     bare,
     (m) => at("вставка", m.index, m[0], "адрес"),
   );
+  for (const m of windowCallsOf(bare))
+    if (m[2] === "open") at("вставка", m.index, m[0], "адрес");
   each(/\beval\s*\(|\bnew\s+Function\s*\(|<script\b|<iframe\b/g, bare, (m) => at("вставка", m.index, m[0], "сторонний"));
   each(/createElement\s*\(\s*["'](?:script|iframe)["']/g, plain, (m) => at("вставка", m.index, m[0], "сторонний"));
   each(/\bconsole\s*\.\s*(?:log|info|debug|warn|error|trace|table|dir)\s*\(/g, bare, (m) => at("журнал", m.index, m[0]));
@@ -6653,6 +6675,14 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const lockScroll = (): void => {\n  document.body.style.overflow = \"hidden\";\n};", "2:внешнее/документ"],
   ["signalsSummary", "src/a.ts\nexport const k0 = (blob: Blob, href: string, text: string) => document.createElement(\"a\");\nexport const k1 = (blob: Blob, href: string, text: string) => document.body;\nexport const k2 = (blob: Blob, href: string, text: string) => document.head;\nexport const k3 = (blob: Blob, href: string, text: string) => document.documentElement;\nexport const k4 = (blob: Blob, href: string, text: string) => document.title;\nexport const k5 = (blob: Blob, href: string, text: string) => document.activeElement;\nexport const k6 = (blob: Blob, href: string, text: string) => document.visibilityState;\nexport const k7 = (blob: Blob, href: string, text: string) => document.execCommand(\"copy\");\nexport const k8 = (blob: Blob, href: string, text: string) => document.querySelector(\"h1\");\nexport const k9 = (blob: Blob, href: string, text: string) => document.querySelectorAll(\"h1\");\nexport const k10 = (blob: Blob, href: string, text: string) => document.getElementById(\"x\");\nexport const k11 = (blob: Blob, href: string, text: string) => document.getElementsByTagName(\"p\");\nexport const k12 = (blob: Blob, href: string, text: string) => URL.createObjectURL(blob);\nexport const k13 = (blob: Blob, href: string, text: string) => URL.revokeObjectURL(href);\nexport const k14 = (blob: Blob, href: string, text: string) => window.open(href);\nexport const k15 = (blob: Blob, href: string, text: string) => window.print();\nexport const k16 = (blob: Blob, href: string, text: string) => window.alert(text);\nexport const k17 = (blob: Blob, href: string, text: string) => window.confirm(text);\nexport const k18 = (blob: Blob, href: string, text: string) => window.prompt(text);\nexport const k19 = (blob: Blob, href: string, text: string) => window.getSelection();", "1:внешнее/документ;2:внешнее/документ;3:внешнее/документ;4:внешнее/документ;5:внешнее/документ;6:внешнее/документ;7:внешнее/документ;8:внешнее/документ;9:внешнее/документ;10:внешнее/документ;11:внешнее/документ;12:внешнее/документ;13:внешнее/документ;14:внешнее/документ;15:внешнее/документ;16:внешнее/документ;17:внешнее/документ;18:внешнее/документ;19:внешнее/документ;20:внешнее/документ;9:документ;10:документ;11:документ;12:документ;15:вставка/адрес"],
   ["signalsSummary", "src/a.ts\nexport const openNote = (href: string, hide: () => void) => {\n  window.onbeforeprint = hide;\n  window\n    .open(href, \"_blank\");\n};", "3:внешнее/документ;3:вставка/адрес"],
+  // Окно голым именем, через `globalThis` и `self`, и деструктуризация
+  // документа и окна; имя, которое файл связал сам, — своя функция.
+  ["signalsSummary", "src/a.ts\nexport const k0 = (t: string) => alert(t);\nexport const k1 = (t: string) => confirm(t);\nexport const k2 = (t: string) => prompt(t);\nexport const k3 = () => print();\nexport const k4 = () => getSelection();\nexport const k5 = (t: string) => globalThis.alert(t);\nexport const k6 = () => self.print();", "1:внешнее/документ;2:внешнее/документ;3:внешнее/документ;4:внешнее/документ;5:внешнее/документ;6:внешнее/документ;7:внешнее/документ"],
+  ["signalsSummary", "src/a.ts\nexport const go = (url: string): void => {\n  open(url);\n};", "2:внешнее/документ;2:вставка/адрес"],
+  ["signalsSummary", "src/a.ts\nexport const f = (): void => {\n  const { body } = document;\n  const { open } = window;\n  const { head } = globalThis.document;\n  open(head.title + body.title);\n};", "2:внешнее/документ;3:внешнее/документ;4:внешнее/документ"],
+  ["signalsSummary", "src/a.ts\nimport { open } from \"./dialog\";\nconst confirm = (): boolean => true;\nexport function print(): void {\n  return;\n}\nconst self = { alert: (): void => undefined };\nexport const k0 = (): void => open();\nexport const k1 = (): boolean => confirm();\nexport const k2 = (): void => print();\nexport const k3 = (): void => self.alert();\nexport const k4 = (prompt: () => void): void => prompt();\nexport const k5 = ({ getSelection }: { readonly getSelection: () => void }): void => getSelection();\nexport const k6 = (dialog: { open: () => void }): void => dialog.open();", ""],
+  ["signalsSummary", "src/a.ts\nexport const k = (): void => $print();", ""],
+  ["signalsSummary", "src/app/a.tsx\nexport const B = () => <button type=\"button\" onClick={() => print()}>x</button>;", "1:текст/в разметке"],
   ["signalsSummary", "src/app/a.tsx\nimport { createPortal } from \"react-dom\";\nexport const Layer = ({ children }: { readonly children: string }) => createPortal(<p>{children}</p>, document.body);", ""],
   ["signalsSummary", "src/a.ts\nexport const announce = (id: string): void => {\n  const channel = new BroadcastChannel(\"notes\");\n  channel.postMessage(id);\n};", "2:внешнее/сообщение;3:внешнее/сообщение;2:создаёт"],
   ["signalsSummary", "src/a.ts\nexport const collapse = (element: HTMLElement, done: () => void): void => {\n  element.classList.add(\"collapsing\");\n  setTimeout(done, 300);\n};", "1:целое;3:движение/таймер"],
