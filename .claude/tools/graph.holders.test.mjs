@@ -102,6 +102,35 @@ const SAMPLES = [
   sample("A14", "поиск в документе в общем слое", "src/shared/a.ts", "export const headingOf = (): string => document.querySelector(\"h1\")?.textContent ?? \"\";"),
   sample("A14", "корень документа в общем слое", "src/shared/a.ts", "export const lockScroll = (): void => {\n  document.body.style.overflow = \"hidden\";\n};"),
   sample("A10", "контекст ради одного прямого потомка", "src/app/a.tsx", "import { createContext, use } from \"react\";\n\nconst Locked = createContext(false);\n\nconst Actions = () => (use(Locked) ? null : <button type=\"button\">save</button>);\n\nexport const Footer = ({ locked }: { readonly locked: boolean }) => (\n  <Locked value={locked}>\n    <Actions />\n  </Locked>\n);"),
+  sample("K1", "создание элемента документа в логике", "src/shared/a.ts", "export const linkTo = (href: string): HTMLAnchorElement => {\n  const link = document.createElement(\"a\");\n  link.href = href;\n  return link;\n};"),
+  sample("K1", "поиск в документе по селектору в логике", "src/shared/a.ts", "export const firstField = (): Element | null => document.querySelector(\"form input\");"),
+  sample("K1", "поиск всех элементов документа в логике", "src/shared/a.ts", "export const countRows = (): number => document.querySelectorAll(\"tr\").length;"),
+  sample("K1", "поиск элемента документа по id в логике", "src/shared/a.ts", "export const editor = (): HTMLElement | null => document.getElementById(\"editor\");"),
+  sample("K1", "поиск элементов документа по классу в логике", "src/shared/a.ts", "export const cards = (): number => document.getElementsByClassName(\"card\").length;"),
+  sample("K1", "тело документа в логике", "src/shared/a.ts", "export const freeze = (): void => {\n  document.body.classList.add(\"frozen\");\n};"),
+  sample("K1", "голова документа в логике", "src/shared/a.ts", "export const addMeta = (meta: HTMLMetaElement): void => {\n  document.head.append(meta);\n};"),
+  sample("K1", "корневой элемент документа в логике", "src/shared/a.ts", "export const setTheme = (theme: string): void => {\n  document.documentElement.dataset.theme = theme;\n};"),
+  sample("K1", "заголовок документа в логике", "src/shared/a.ts", "export const nameTab = (title: string): void => {\n  document.title = title;\n};"),
+  sample("K1", "элемент в фокусе в логике", "src/shared/a.ts", "export const isTyping = (): boolean => document.activeElement?.tagName === \"INPUT\";"),
+  sample("K1", "видимость документа в логике", "src/shared/a.ts", "export const isHidden = (): boolean => document.visibilityState === \"hidden\";"),
+  sample("K1", "команда документа в логике", "src/shared/a.ts", "export const copySelection = (): boolean => document.execCommand(\"copy\");"),
+  sample("K1", "открытие окна в логике", "src/shared/a.ts", "export const openHelp = (href: string): void => {\n  window.open(href, \"_blank\", \"noopener\");\n};"),
+  sample("K1", "печать окна в логике", "src/shared/a.ts", "export const printPage = (): void => {\n  window.print();\n};"),
+  sample("K1", "диалог окна alert в логике", "src/shared/a.ts", "export const warn = (text: string): void => {\n  window.alert(text);\n};"),
+  sample("K1", "диалог окна confirm в логике", "src/shared/a.ts", "export const sure = (text: string): boolean => window.confirm(text);"),
+  sample("K1", "диалог окна prompt в логике", "src/shared/a.ts", "export const askName = (): string => window.prompt(\"name\") ?? \"\";"),
+  sample("K1", "выделение окна в логике", "src/shared/a.ts", "export const selected = (): string => window.getSelection()?.toString() ?? \"\";"),
+  sample("K1", "адрес объекта в логике", "src/shared/a.ts", "export const urlOf = (blob: Blob): string => URL.createObjectURL(blob);"),
+  sample("K1", "снятие адреса объекта в логике", "src/shared/a.ts", "export const drop = (url: string): void => {\n  URL.revokeObjectURL(url);\n};"),
+  sample("K1", "заголовок документа в объявлении function", "src/shared/a.ts", "export function nameTab(title: string): void {\n  document.title = title;\n}"),
+  sample("K1", "заголовок документа в методе объекта", "src/shared/a.ts", "export const tab = {\n  name(title: string): void {\n    document.title = title;\n  },\n};"),
+  sample("K1", "заголовок документа в теле хука", "src/shared/hooks/a.ts", "import { useEffect } from \"react\";\n\nexport const useTitle = (title: string): void => {\n  useEffect(() => {\n    document.title = title;\n  }, [title]);\n};"),
+  sample("K1", "заголовок документа в методе класса", "src/shared/a.ts", "export class Tab {\n  name(title: string): void {\n    document.title = title;\n  }\n}"),
+  sample("K2", "ввод из диалога окна", "src/shared/a.ts", "export const askAge = (): number => Number(window.prompt(\"age\"));"),
+  sample("K2", "текст выделения окна", "src/shared/a.ts", "export const quote = (): string => window.getSelection()?.toString() ?? \"\";"),
+  sample("K2", "данные элемента документа", "src/shared/a.ts", "export const savedId = (): string => document.querySelector<HTMLElement>(\"#app\")?.dataset.id ?? \"\";"),
+  sample("K2", "заголовок документа как вход", "src/shared/a.ts", "export const tabName = (): string => document.title.trim();"),
+  sample("K2", "значение поля документа по id", "src/shared/a.ts", "export const typed = (): string => (document.getElementById(\"q\") as HTMLInputElement).value;"),
 ];
 
 describe("держатели спрашивают свой критерий на каждой форме", () => {
@@ -109,4 +138,22 @@ describe("держатели спрашивают свой критерий на
     it(`${one.criterion}: ${one.form}`, () => {
       expect([...askedBy(signalsSummary(`${one.file}\n${one.code}`))]).toContain(one.criterion);
     });
+});
+
+// Ось «разрыв записи»: форматтер переносит цепочку перед точкой, и признак,
+// ждавший точку на одной строке с приёмником, на ней не вставал (`171627e`).
+// Вариант выводится из каждого образца, где есть обращение к члену.
+const brokenAtDots = (code) => code.replace(/([\w$)\]])\.(?=[A-Za-z_$])/g, "$1\n    .");
+
+describe("держатели спрашивают свой критерий и на записи, разорванной перед точкой", () => {
+  for (const one of SAMPLES.filter((s) => brokenAtDots(s.code) !== s.code))
+    it(`${one.criterion}: ${one.form}`, () => {
+      expect([...askedBy(signalsSummary(`${one.file}\n${brokenAtDots(one.code)}`))]).toContain(one.criterion);
+    });
+});
+
+it("разрыв перед точкой переносит каждое обращение к члену и не трогает пути и дроби", () => {
+  expect(brokenAtDots("import { a } from \"./b\";\nconst x = y.z(1.5).w;")).toBe(
+    "import { a } from \"./b\";\nconst x = y\n    .z(1.5)\n    .w;",
+  );
 });
