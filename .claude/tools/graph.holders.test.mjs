@@ -96,6 +96,11 @@ const SAMPLES = [
   sample("P4", "кнопка с одной иконкой", "src/app/a.tsx", "import { TrashIcon } from \"./icons\";\n\nexport const Remove = ({ onRemove }: { readonly onRemove: () => void }) => (\n  <button type=\"button\" onClick={onRemove}>\n    <TrashIcon />\n  </button>\n);"),
   sample("P4", "ссылка с одной иконкой", "src/app/a.tsx", "import { ShareIcon } from \"./icons\";\n\nexport const Share = ({ url }: { readonly url: string }) => (\n  <a href={url}>\n    <ShareIcon />\n  </a>\n);"),
   sample("P4", "поле без подписи", "src/app/a.tsx", "export const Search = () => <input type=\"search\" />;"),
+  sample("A14", "создание элемента документа в общем слое", "src/shared/a.ts", "export const download = (name: string, href: string): void => {\n  const link = document.createElement(\"a\");\n  link.download = name;\n  link.href = href;\n  link.click();\n};"),
+  sample("A14", "адрес объекта в общем слое", "src/shared/a.ts", "export const fileUrlOf = (text: string): string => URL.createObjectURL(new Blob([text]));"),
+  sample("A14", "открытие окна в общем слое", "src/shared/a.ts", "export const openNote = (url: string): void => {\n  window.open(url, \"_blank\");\n};"),
+  sample("A14", "поиск в документе в общем слое", "src/shared/a.ts", "export const headingOf = (): string => document.querySelector(\"h1\")?.textContent ?? \"\";"),
+  sample("A14", "корень документа в общем слое", "src/shared/a.ts", "export const lockScroll = (): void => {\n  document.body.style.overflow = \"hidden\";\n};"),
   sample("A10", "контекст ради одного прямого потомка", "src/app/a.tsx", "import { createContext, use } from \"react\";\n\nconst Locked = createContext(false);\n\nconst Actions = () => (use(Locked) ? null : <button type=\"button\">save</button>);\n\nexport const Footer = ({ locked }: { readonly locked: boolean }) => (\n  <Locked value={locked}>\n    <Actions />\n  </Locked>\n);"),
 ];
 

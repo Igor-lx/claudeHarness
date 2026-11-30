@@ -553,6 +553,13 @@ export const RESOURCE_KINDS = [
     releases: byName(abortOf),
   },
   {
+    name: "адрес объекта",
+    take: /\bURL\s*\.\s*createObjectURL\s*\(/,
+    releases: byName(
+      (n) => "\\bURL" + MEMBER + "revokeObjectURL\\s*\\(\\s*" + n + "\\s*\\)",
+    ),
+  },
+  {
     name: "эффект",
     take: /\buse(?:Layout|Insertion)?Effect\s*\(/,
     releases: null,
@@ -1528,17 +1535,17 @@ const UNSEEN = {
   dynamic:
     "ребро через `import()` и `require` с адресом-значением либо шаблоном, чьё начало не путь, — граф видит адрес строкой и шаблон с постоянным путём в начале, а не значение переменной; такие места `dead`, `blast` и `brief` называют оговоркой",
   outside:
-    "внешнее, которого нет в образце: клиенты сети кроме `fetch`, `axios` и `ky`, `navigator` помимо языка, сети, местоположения, соединения, строки агента и буфера обмена, `document` помимо cookie и адреса, ответ стороннего пакета — образец перечисляет вызовы, а не род; поиск в документе спрашивает строка «документ», но о порядке и чужой разметке, а не о порте",
+    "внешнее, которого нет в образце: клиенты сети кроме `fetch`, `axios` и `ky`, `navigator` помимо языка, сети, местоположения, соединения, строки агента и буфера обмена, `document` и `window` в файле разметки, а в файле логики — помимо создания, поиска и корня элементов, заголовка, `execCommand`, открытия, печати и диалогов окна, ответ стороннего пакета — образец перечисляет вызовы, а не род; поиск в документе из файла разметки спрашивает строка «документ», но о порядке и чужой разметке, а не о порте",
   wrapper:
     "внешнее через обёртку проекта, взятую импортом (`api.get`, `storage.read`), либо через хранилище, пришедшее входом (`store.getItem`), — обращение видно там, где их создают, а в логике, которая их зовёт, его нет",
   network:
     "сеть через клиент, которого нет в образце, — образец знает `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon` и `createApi`",
   resource:
-    "ресурс, которого нет в образце: медиапоток, адрес объекта `URL.createObjectURL`, `BroadcastChannel`, соединение базы — образец перечисляет пары «захват — снятие»",
+    "ресурс, которого нет в образце: медиапоток, `BroadcastChannel`, соединение базы — образец перечисляет пары «захват — снятие»",
   // Те же пятна у критериев, которые держит и линт: его правила судят уборку
   // эффекта, и сказать «срез не видит» без линта значило бы соврать.
   resourceLinted:
-    "ресурс, которого нет ни в образце, ни в правилах линта: медиапоток, адрес объекта `URL.createObjectURL`, `BroadcastChannel`, соединение базы — образец перечисляет пары «захват — снятие», а правила линта судят слушатель, таймер, интервал и наблюдатели размера и пересечения",
+    "ресурс, которого нет ни в образце, ни в правилах линта: медиапоток, `BroadcastChannel`, соединение базы — образец перечисляет пары «захват — снятие», а правила линта судят слушатель, таймер, интервал и наблюдатели размера и пересечения",
   releaseLinted:
     "снятие не на каждой ветке выхода, снятие экземпляра без имени и снятие одноимённого экземпляра в другой области видимости — срез ищет снятие того же экземпляра по имени где угодно в файле, а не его ветку и область; правила линта судят уборку эффекта у слушателя, таймера, интервала и наблюдателей размера и пересечения, а вне эффекта и у прочих ресурсов эти формы не видит никто",
   race:
@@ -3623,6 +3630,11 @@ const OUTSIDE_KINDS = [
     /\buse(?:Route)?LoaderData\s*\(|\buse(?:ActionData|AsyncValue|Fetcher)\s*\(/g,
   ],
 ];
+/** Окружение браузера, которое берут прямым вызовом: элементы документа, окно,
+ * адрес объекта. Встаёт только в файле логики — в файле разметки это дело
+ * представления. Промах свода задачи 1-тер `678`: выгрузка в общем слое. */
+const BROWSER_CALL =
+  /\bdocument\s*\.\s*(?:create\w+|body|head|documentElement|title|activeElement|visibilityState|execCommand|querySelector(?:All)?|getElements?By\w+)\b|\bURL\s*\.\s*(?:create|revoke)ObjectURL\b|\bwindow\s*\.\s*(?:open|print|alert|confirm|prompt|getSelection)\b/g;
 /** Подписка на сообщение: имя события стоит строкой, и код без строк его не
  * показывает — образец читают по коду, где строки на месте. */
 const MESSAGE_LISTEN = /\baddEventListener\s*\(\s*["']message["']/g;
@@ -4040,6 +4052,7 @@ const codeSignalsOf = (file, text, own) => {
     at("внешнее", m.index, "message", "сообщение");
     outsideKinds.add("сообщение");
   });
+  if (!markup) each(BROWSER_CALL, bare, (m) => at("внешнее", m.index, m[0], "документ"));
   for (const [mark, re] of WRITE_KINDS)
     each(re, bare, (m) => at("запись", m.index, m[0], mark));
   each(WRITE_METHOD, plain, (m) => at("запись", m.index, m[0], "сеть"));
@@ -5618,6 +5631,9 @@ export const PREDICATE_CASES = [
   ["resourceKindsIn", "const feed = new EventSource(url);", "соединение"],
   ["resourceKindsIn", "const job = new Worker(url);", "соединение"],
   ["resourceKindsIn", "const ac = new AbortController();", "отмена"],
+  ["resourceKindsIn", "const url = URL.createObjectURL(blob);", "адрес объекта"],
+  ["barReleaseLine", "адрес объекта|1|link.href = URL.createObjectURL(blob);\nURL.revokeObjectURL(link.href);", "2"],
+  ["barReleaseLine", "адрес объекта|1|const url = URL.createObjectURL(blob);\nURL.revokeObjectURL(other);", ""],
   ["resourceKindsIn", "useEffect(() => off, []);", "эффект"],
   ["resourceKindsIn", "useLayoutEffect(() => off, []);", "эффект"],
   ["resourceKindsIn", "useInsertionEffect(() => off, []);", "эффект"],
@@ -6634,6 +6650,9 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const label = (counts: number[]) =>\n  counts.map((count) => new Intl.NumberFormat(\"en\").format(count));", "2:аллокация"],
   // Канал среды, созданный в узле, — `A15`; таймер рядом со сменой класса — движение `N1`
   // (свод `свод.2-3.2`); таймер без смены класса движением не считается.
+  ["signalsSummary", "src/a.ts\nexport const lockScroll = (): void => {\n  document.body.style.overflow = \"hidden\";\n};", "2:внешнее/документ"],
+  ["signalsSummary", "src/a.ts\nexport const k0 = (blob: Blob, href: string, text: string) => document.createElement(\"a\");\nexport const k1 = (blob: Blob, href: string, text: string) => document.body;\nexport const k2 = (blob: Blob, href: string, text: string) => document.head;\nexport const k3 = (blob: Blob, href: string, text: string) => document.documentElement;\nexport const k4 = (blob: Blob, href: string, text: string) => document.title;\nexport const k5 = (blob: Blob, href: string, text: string) => document.activeElement;\nexport const k6 = (blob: Blob, href: string, text: string) => document.visibilityState;\nexport const k7 = (blob: Blob, href: string, text: string) => document.execCommand(\"copy\");\nexport const k8 = (blob: Blob, href: string, text: string) => document.querySelector(\"h1\");\nexport const k9 = (blob: Blob, href: string, text: string) => document.querySelectorAll(\"h1\");\nexport const k10 = (blob: Blob, href: string, text: string) => document.getElementById(\"x\");\nexport const k11 = (blob: Blob, href: string, text: string) => document.getElementsByTagName(\"p\");\nexport const k12 = (blob: Blob, href: string, text: string) => URL.createObjectURL(blob);\nexport const k13 = (blob: Blob, href: string, text: string) => URL.revokeObjectURL(href);\nexport const k14 = (blob: Blob, href: string, text: string) => window.open(href);\nexport const k15 = (blob: Blob, href: string, text: string) => window.print();\nexport const k16 = (blob: Blob, href: string, text: string) => window.alert(text);\nexport const k17 = (blob: Blob, href: string, text: string) => window.confirm(text);\nexport const k18 = (blob: Blob, href: string, text: string) => window.prompt(text);\nexport const k19 = (blob: Blob, href: string, text: string) => window.getSelection();", "1:внешнее/документ;2:внешнее/документ;3:внешнее/документ;4:внешнее/документ;5:внешнее/документ;6:внешнее/документ;7:внешнее/документ;8:внешнее/документ;9:внешнее/документ;10:внешнее/документ;11:внешнее/документ;12:внешнее/документ;13:внешнее/документ;14:внешнее/документ;15:внешнее/документ;16:внешнее/документ;17:внешнее/документ;18:внешнее/документ;19:внешнее/документ;20:внешнее/документ;9:документ;10:документ;11:документ;12:документ;15:вставка/адрес"],
+  ["signalsSummary", "src/app/a.tsx\nimport { createPortal } from \"react-dom\";\nexport const Layer = ({ children }: { readonly children: string }) => createPortal(<p>{children}</p>, document.body);", ""],
   ["signalsSummary", "src/a.ts\nexport const announce = (id: string): void => {\n  const channel = new BroadcastChannel(\"notes\");\n  channel.postMessage(id);\n};", "2:внешнее/сообщение;3:внешнее/сообщение;2:создаёт"],
   ["signalsSummary", "src/a.ts\nexport const collapse = (element: HTMLElement, done: () => void): void => {\n  element.classList.add(\"collapsing\");\n  setTimeout(done, 300);\n};", "1:целое;3:движение/таймер"],
   ["signalsSummary","src/a.ts\nexport const collapse = (element: HTMLElement, done: () => void): void => {\n  element.classList.remove(\"open\");\n  setTimeout(done, 300);\n};","1:целое;3:движение/таймер"],
@@ -6850,7 +6869,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nwindow.location = next;\nlocation.assign(next);\nlocation.replace(next);\nlet location = next;\nvar location = next;", "1:вставка/адрес;2:вставка/адрес;3:вставка/адрес"],
   ["signalsSummary", "src/a.tsx\nexport const A = () => <a href={next} />;", "1:вставка/адрес"],
   ["signalsSummary", "src/a.tsx\nexport const run = new Function(source);\nexport const S = () => <script src={url} />;\nexport const F = () => <iframe src={url} />;", "1:вставка/сторонний;2:вставка/сторонний;3:вставка/сторонний"],
-  ["signalsSummary", "src/a.ts\nexport const tag = document.createElement(\"script\");\nexport const frame = document.createElement(\"iframe\");", "1:вставка/сторонний;2:вставка/сторонний"],
+  ["signalsSummary", "src/a.ts\nexport const tag = document.createElement(\"script\");\nexport const frame = document.createElement(\"iframe\");", "1:внешнее/документ;2:внешнее/документ;1:вставка/сторонний;2:вставка/сторонний"],
   ["signalsSummary", "src/a.ts\nconsole.info(value);\nconsole.debug(value);\nconsole.warn(value);\nconsole.error(value);\nconsole.trace(value);\nconsole.table(value);\nconsole.dir(value);", "1:журнал;2:журнал;3:журнал;4:журнал;5:журнал;6:журнал;7:журнал"],
   ["signalsSummary", "src/a.ts\nperformance.measure(name);\nconsole.time(name);\nconsole.timeEnd(name);\nconsole.timeLog(name);\nexport const watcher = new PerformanceObserver(onEntries);\nexport const started = performance.now();", "6:время;1:измерение;2:измерение;3:измерение;4:измерение;5:измерение;6:измерение"],
   ["signalsSummary", "src/a.tsx\nexport const T0 = () => <p title=\"Hello\" />;\nexport const T1 = () => <img alt=\"Logo\" />;\nexport const T2 = () => <p aria-label=\"Close\" />;\nexport const T3 = () => <Field label=\"Name\" />;", "1:текст/в разметке;2:текст/в разметке;3:текст/в разметке;4:текст/в разметке"],
@@ -6905,8 +6924,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const w = (snapshot: P): (() => string) => {\n  const f = () => String(snapshot.savedAt);\n  return f;\n};", "1:целое"],
   ["signalsSummary", "src/a.ts\nexport function w(snapshot: P): { at: number } {\n  return { at: snapshot.savedAt };\n}", "1:целое"],
   // Долгоживущий обработчик берёт поле захваченного объекта (`F3`).
-  ["signalsSummary", "src/a.ts\nexport const watch = (snapshot: S) => {\n  const onShown = () => {\n    document.title = String(snapshot.savedAt);\n  };\n  document.addEventListener(\"visibilitychange\", onShown);\n};", "1:целое;5:замыкание"],
-  ["signalsSummary", "src/a.ts\nexport const watch = (savedAt: number) => {\n  const onShown = (event: Event) => {\n    document.title = String(savedAt) + event.type;\n  };\n  document.addEventListener(\"visibilitychange\", onShown);\n};", ""],
+  ["signalsSummary", "src/a.ts\nexport const watch = (snapshot: S) => {\n  const onShown = () => {\n    document.title = String(snapshot.savedAt);\n  };\n  document.addEventListener(\"visibilitychange\", onShown);\n};", "3:внешнее/документ;1:целое;5:замыкание"],
+  ["signalsSummary", "src/a.ts\nexport const watch = (savedAt: number) => {\n  const onShown = (event: Event) => {\n    document.title = String(savedAt) + event.type;\n  };\n  document.addEventListener(\"visibilitychange\", onShown);\n};", "3:внешнее/документ"],
   ["signalsSummary", "src/a.ts\nexport const tick = (clock: C) => {\n  const step = () => clock.now;\n  setInterval(step, 10);\n};", "1:целое;3:замыкание"],
   // Ссылка — флаг первого прохода (`M1`).
   ["signalsSummary", "src/a.ts\nexport const useOnce = (show: () => void) => {\n  const seenRef = useRef(false);\n  useEffect(() => {\n    if (seenRef.current) return;\n    seenRef.current = true;\n    show();\n  }, [show]);\n};", "2:проход"],
@@ -6926,7 +6945,7 @@ export const PREDICATE_CASES = [
   ["nameStemsSummary", "id_note", ""],
   ["signalsSummary", "src/tests/a.test.ts\nconst hasNote = (xs: number[]) => xs.length > 0;\nconst inOrder = (xs: number[]): boolean => xs.length > 1;\nfunction sameSize(a: number[], b: number[]): boolean {\n  return a.length === b.length;\n}\nit(\"orders\", () => {\n  expect(hasNote([1]) && inOrder([1, 2]) && sameSize([1], [2])).toBe(true);\n});", "1:тест/помощник;2:тест/помощник;3:тест/помощник"],
   ["signalsSummary", "src/a.ts\nexport const useFirst = () => {\n  const freshRef = useRef(true);\n  useEffect(() => {\n    freshRef.current = false;\n  }, []);\n};", "3:однократно;2:проход"],
-  ["signalsSummary", "src/a.ts\nexport const follow = (store: S, bus: B, snapshot: N) => {\n  const onChange = () => snapshot.id;\n  const onPing = () => {\n    const now = new Date();\n    document.title = String(now.valueOf);\n  };\n  const onPong = () => snapshot.title;\n  store.subscribe(onChange);\n  bus.on(\"ping\", onPing);\n  bus.on(\"pong\", onPong);\n};", "4:время;8:замыкание;10:замыкание"],
+  ["signalsSummary", "src/a.ts\nexport const follow = (store: S, bus: B, snapshot: N) => {\n  const onChange = () => snapshot.id;\n  const onPing = () => {\n    const now = new Date();\n    document.title = String(now.valueOf);\n  };\n  const onPong = () => snapshot.title;\n  store.subscribe(onChange);\n  bus.on(\"ping\", onPing);\n  bus.on(\"pong\", onPong);\n};", "5:внешнее/документ;4:время;8:замыкание;10:замыкание"],
   ["signalsSummary", "src/tests/a.test.ts\nconst noteOf = (id: string) => ({ id });\nit(\"keeps\", () => {\n  expect(keep(noteOf(\"a\"))).toEqual({ id: \"a\" });\n});", ""],
   // --- оформление: счёт рядом с оформлением строки ответа (`A1-тер`) ---
   ["signalsSummary", "src/a.ts\nexport const label = (xs) => {\n  const words = xs.reduce((s, x) => s + x.length, 0);\n  return `${String(words)} words`;\n};", "1:оформление"],
@@ -7036,8 +7055,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const w = node.getBoundingClientRect().width;\nnode.style.setProperty(\"--w\", w + \"px\");", "1:раскладка/чтение и запись"],
   ["tagComparisonsOf", "const a = note.kind === \"plain\" ? 1 : 2;\nif (status !== 'ready') go();\nexport const b = kind == \"plain\";", "1:kind=plain;2:status=ready"],
   ["tagComparisonsOf", "if (typeof value === \"string\") go();\nif (typeof note.kind === \"plain\") go();\nif (e.key === \"Enter\") go();\nif (name === \"\") go();", ""],
-  ["signalsSummary", "src/a.ts\nuseEffect(() => {\n  document.querySelector<HTMLInputElement>(\"form input\")?.focus();\n}, []);", "2:документ;1:однократно"],
-  ["signalsSummary", "src/a.ts\nexport const f = () => document.getElementById(\"x\");\nexport const g = () => document.getElementsByClassName(\"x\");", "1:документ;2:документ"],
+  ["signalsSummary", "src/a.ts\nuseEffect(() => {\n  document.querySelector<HTMLInputElement>(\"form input\")?.focus();\n}, []);", "2:внешнее/документ;2:документ;1:однократно"],
+  ["signalsSummary", "src/a.ts\nexport const f = () => document.getElementById(\"x\");\nexport const g = () => document.getElementsByClassName(\"x\");", "1:внешнее/документ;2:внешнее/документ;1:документ;2:документ"],
   ["signalsSummary", "src/a.ts\nexport const f = (root: HTMLElement) => root.querySelector(\"x\");", ""],
   ["signalsSummary", "src/a.ts\nexport const f = (xs: number[]) => [...xs].sort();\nexport const g = (xs: number[]) => xs.slice().reverse();\nexport const h = (xs: number[]) => [...xs].splice(0);", "1:копия;2:копия;3:копия"],
   ["signalsSummary", "src/a.ts\nexport const f = (xs: number[]) => xs.toSorted();\nexport const g = (xs: number[]) => xs.sort();", ""],
@@ -7152,7 +7171,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.tsx\nexport const E = () => <div>{error && <p>{error}</p>}</div>;", "1:доступность/без объявления"],
   ["signalsSummary", "src/a.tsx\nexport const E = () => <div role=\"alert\">{error && <p>{error}</p>}</div>;", ""],
   ["signalsSummary", "src/a.tsx\nexport const H = () => <div dangerouslySetInnerHTML={{ __html: h }} />;", "1:вставка/разметка"],
-  ["signalsSummary", "src/a.ts\nwindow.open(url);", "1:вставка/адрес"],
+  ["signalsSummary", "src/a.ts\nwindow.open(url);", "1:внешнее/документ;1:вставка/адрес"],
   ["signalsSummary", "src/a.ts\nexport const location = useHere();", ""],
   ["signalsSummary", "src/a.ts\nconsole.log(state);", "1:журнал"],
   ["signalsSummary", "src/a.ts\nperformance.mark(\"start\");", "1:измерение"],
