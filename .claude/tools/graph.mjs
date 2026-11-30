@@ -12456,11 +12456,24 @@ const symptomsOf = (f) => {
   ];
   if (stateFlags.length >= STATE_FLAGS_FROM)
     for (const m of stateFlags) hit("флаги", m.index, "", "состояние");
+  // Поле — внутри фигурных скобок объявления либо типа на месте, сколько бы
+  // их ни стояло в строке: короткий тип форматтер держит одной строкой, и
+  // счёт по строке его не видел. Довод функции стоит в круглых скобках.
+  const openerOf = (at) => {
+    let depth = 0;
+    for (let i = at - 1; i >= 0; i -= 1) {
+      const c = bare[i];
+      if (c === ")" || c === "]" || c === "}") depth += 1;
+      else if (c === "(" || c === "[" || c === "{") {
+        if (depth === 0) return c;
+        depth -= 1;
+      }
+    }
+    return "";
+  };
   const typeFlags = [
-    ...bare.matchAll(
-      /(?<=^|\n)[ \t]*(?:readonly\s+)?[\w$]+\s*\??\s*:\s*boolean\s*[;,]?[ \t]*(?=\n|$)/g,
-    ),
-  ];
+    ...bare.matchAll(/(?<![\w$.])(?:readonly\s+)?[\w$]+\s*\??\s*:\s*boolean\s*(?=[;,}\n]|$)/g),
+  ].filter((m) => openerOf(m.index) === "{");
   if (typeFlags.length >= TYPE_FLAGS_FROM)
     for (const m of typeFlags) hit("флаги", m.index, "", typeFlagsMark(bare, m.index));
 

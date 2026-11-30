@@ -28,7 +28,7 @@ const text = readFileSync(predUrl, "utf8");
 const from = text.indexOf("const commentSignals = ");
 const upto = text.indexOf("export const signalsOf = ");
 const textSorts = new Set();
-for (const g of text.slice(from, upto).matchAll(/(?:\bat\(|sort: )"([^"]+)"/g)) textSorts.add(g[1]);
+for (const g of text.slice(from, upto).matchAll(/(?:\b(?:at|line)\(|sort: )"([^"]+)"/g)) textSorts.add(g[1]);
 
 const pick = groups ? new Set(groups.split("")) : null;
 const count = { A: 0, B: 0, forms: 0, byGroup: {} };

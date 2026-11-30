@@ -442,7 +442,7 @@ export const SUBJECT_TIME =
 const SUBJECT_ASYNC =
   /\basync\b|\bawait\b|\bPromise\b|\.(?:then|catch|finally)\s*\(|\bAbortController\b|\bfetch\s*\(|\bXMLHttpRequest\b|\.on(?:load|error|message|success)\s*=(?!=)|\bqueueMicrotask\s*\(|\brequestIdleCallback\s*\(|\bnew\s+(?:WebSocket|EventSource|Worker|SharedWorker|FileReader)\b|\bpostMessage\s*\(/;
 const SUBJECT_LIST =
-  /\.(?:map|flatMap|reduce|forEach)\s*\(|\bArray\.from\s*\(|\bfor\s*\(|\bwhile\s*\(/;
+  /\.(?:map|flatMap|reduce|forEach)\s*\(|\bArray\s*\.\s*from\s*\(|\bfor\s*\(|\bwhile\s*\(/;
 const SUBJECT_STYLE =
   /className=\s*["'`]|className=\{\s*(?:cn|clsx|classnames|twMerge)\(|\bstyle=\{\{|\bstyled(?:\.[a-z]+|\()|\bcss`|\bkeyframes`|\bcreateGlobalStyle\b|\bsx=\{|\btw`/;
 export const barSubjectFlags = (text) =>
@@ -1722,7 +1722,7 @@ export const BAR_FORMS = {
     "изменяемое хранилище, отданное полем объекта либо ответом функции, — признак видит имя экспорта, а не изменяемость отданного",
   ],
   B8: [
-    "флаги входа без объявления типа: JavaScript, умолчания при разборе на поля — признак считает строки `имя: boolean` в объявлениях типов",
+    "флаги входа без объявления типа: JavaScript, умолчания при разборе на поля — признак считает поля `имя: boolean` в фигурных скобках объявлений и типов на месте",
   ],
   B9: [
     "смена ответа либо умолчания при прежнем имени — поверхность сравнивает имена, а не поведение; поведение спрашивает радиус (`J9-тер`)",
@@ -1948,7 +1948,7 @@ export const BAR_FORMS = {
   H1: [
     "строка без объяснения, кроме условия на длину, — признак видит только сравнение длины с нулём, истинное либо ложное всегда",
   ],
-  H3: "закрыто: строкой модели встаёт каждый ряд комментария кода — модуля и теста — и листа стилей, и о каждом спрашивает критерий; ответ на четыре вопроса даёт чтение",
+  H3: "закрыто: строкой модели встаёт каждый комментарий кода — ряд, хвост за кодом и комментарий разметки, модуля и теста — и листа стилей, и о каждом спрашивает критерий; ответ на четыре вопроса даёт чтение",
   H4: [
     "мёртвая ветка: условие, ложное всегда по данным, — признаки видят объявление без обращений, строку после возврата, экспорт, которого не берут, и закомментированный код, а правила линта — неиспользуемое имя, бесполезное присваивание и коллекцию, которую не читают",
   ],
@@ -3255,8 +3255,9 @@ export const commentRunsOf = (text, hash = false) => {
     if (inBlock) {
       now = "block";
       if (line.includes("*/")) inBlock = false;
-    } else if (!hash && line.startsWith("/*")) {
-      // Под решёткой `/*` — образец пути (`/*.log`), а не блок.
+    } else if (!hash && (line.startsWith("/*") || line.startsWith("{/*"))) {
+      // Под решёткой `/*` — образец пути (`/*.log`), а не блок. Комментарий
+      // разметки `{/* … */}` своей строкой — тоже блок.
       now = "block";
       if (!line.includes("*/")) inBlock = true;
     } else if (hash ? line.startsWith("#") : line.startsWith("//"))
@@ -3270,8 +3271,8 @@ export const commentRunsOf = (text, hash = false) => {
     kind = now;
     rows += 1;
     const bare = line
-      .replace(hash ? /^#+/ : /^(\/\*+|\*+\/|\*|\/\/)/, "")
-      .replace(/\*\/$/, "")
+      .replace(hash ? /^#+/ : /^(\{?\/\*+|\*+\/\}?|\*|\/\/)/, "")
+      .replace(/\*\/\}?$/, "")
       .trim();
     if (bare.startsWith("@")) continue;
     for (const w of bare.split(/\s+/)) if (w.length > 0) words += 1;
@@ -3939,11 +3940,42 @@ const COMMAND_QUERY_NAMES =
 /** Текст комментария без открывающего знака — для строки модели. */
 export const commentSampleOf = (said) =>
   said.replace(/^\s*(?:\/\/+|\/\*+|\*)\s*/, "");
+/** Слова комментария без знаков: ряд в несколько строк читают одной фразой,
+ * и оборот, разорванный переносом, словарь видит целиком. Прежде строки
+ * склеивались со знаками `//`, и «callers // must» оборотом не было. */
+const commentWordsOf = (said) =>
+  said
+    .split(NEWLINE)
+    .map((x) => x.replace(/^\s*(?:\{?\/\*+|\*|\/\/+)\s*/, "").replace(/\s*\*+\/\}?\s*$/, ""))
+    .join(" ");
+/** Комментарии не с начала строки — за кодом либо в разметке рядом с
+ * тегом: `[строка, текст]`. Сверка прозы их рядами не считает — в строку
+ * поэма не помещается, — а вопрос своему критерию они задают так же:
+ * прежде хвост и комментарий разметки в фигурных скобках строки модели
+ * не давали вовсе.
+ * `style` — лист стилей: там `//` — часть адреса, а не комментарий, и
+ * комментарий ищут одними блоками. */
+const inlineCommentsOf = (text, style = false) =>
+  (style
+    ? [...text.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [m.index, m.index + m[0].length])
+    : spansOf(text).filter(([, , kind]) => kind === "comment")
+  )
+    .filter(([from]) => !["", "{"].includes(text.slice(text.lastIndexOf(NEWLINE, from - 1) + 1, from).trim()))
+    .map(([from, to]) => [text.slice(0, from).split(NEWLINE).length, text.slice(from, to)]);
 const commentSignals = (text, line) => {
   const lines = text.split(NEWLINE);
-  for (const run of (commentRunsOf(text) || "").split(SEP1).filter(Boolean)) {
-    const [, from, , rows] = run.split(SEP2).map((x, k) => (k === 0 ? x : Number(x)));
-    const said = lines.slice(from - 1, from - 1 + rows).join(" ");
+  const found = [
+    ...(commentRunsOf(text) || "")
+      .split(SEP1)
+      .filter(Boolean)
+      .map((run) => {
+        const [, from, , rows] = run.split(SEP2).map((x, k) => (k === 0 ? x : Number(x)));
+        return [from, lines.slice(from - 1, from - 1 + rows).join(NEWLINE)];
+      }),
+    ...inlineCommentsOf(text),
+  ];
+  for (const [from, raw] of found) {
+    const said = commentWordsOf(raw);
     const sample = commentSampleOf(said);
     line("комментарий", from, sample, WARNING_WORDS.test(said) ? "предупреждение" : "");
     if (OBLIGATION_WORDS.test(said)) line("требование", from, sample);
@@ -4681,8 +4713,8 @@ const codeSignalsOf = (file, text, own) => {
       (t) => t[0].includes("${") && t[0].slice(1, -1).replace(/\$\{[^}]*\}/g, "").trim() !== "",
     );
     if (
-      /\.reduce(?:Right)?\s*\(|\bMath\.\w+\s*\(|[\w)\]]\s*[*%]\s*[\w(]/.test(bare.slice(one.from + 1, one.to)) &&
-      (templated || /\.(?:toFixed|toLocaleString)\s*\(|\bIntl\.|["'][^"'\n]*\S[^"'\n]*["']\s*\+|\+\s*["'][^"'\n]*\S/.test(said))
+      /\.reduce(?:Right)?\s*\(|\bMath\s*\.\s*\w+\s*\(|[\w)\]]\s*[*%]\s*[\w(]/.test(bare.slice(one.from + 1, one.to)) &&
+      (templated || /\.(?:toFixed|toLocaleString)\s*\(|\bIntl\s*\.|["'][^"'\n]*\S[^"'\n]*["']\s*\+|\+\s*["'][^"'\n]*\S/.test(said))
     )
       at("оформление", one.at, one.name);
   }
@@ -5250,9 +5282,15 @@ const styleSignalsOf = (text, project) => {
     (m) => at("движение", m.index, m[0].split(/[\s:]/)[0], "стиль"),
   );
   const lines = text.split(NEWLINE);
-  for (const run of (commentRunsOf(text) || "").split(SEP1).filter(Boolean)) {
-    const [, from, , rows] = run.split(SEP2).map((x, k) => (k === 0 ? x : Number(x)));
-    const said = lines.slice(from - 1, from - 1 + rows).join(" ");
+  const runs = (commentRunsOf(text) || "")
+    .split(SEP1)
+    .filter(Boolean)
+    .map((run) => {
+      const [, from, , rows] = run.split(SEP2).map((x, k) => (k === 0 ? x : Number(x)));
+      return [from, lines.slice(from - 1, from - 1 + rows).join(NEWLINE)];
+    });
+  for (const [from, raw] of [...runs, ...inlineCommentsOf(text, true)]) {
+    const said = commentWordsOf(raw);
     line(
       "комментарий",
       from,
@@ -5490,6 +5528,9 @@ export const PREDICATE_CASES = [
   ["commentRunsOf", 'const u = "http://a.b/c";', ""],
   // хвостовой комментарий не считается: в строку поэма не помещается
   ["commentRunsOf", "call(); // почему именно так", ""],
+  // комментарий разметки своей строкой — блок, и скобки в счёт не идут
+  ["commentRunsOf", "    {/* два слова */}", "block:1:2:1"],
+  ["commentRunsOf", "{/*" + NEWLINE + "  три слова тут" + NEWLINE + "*/}", "block:1:3:3"],
   // блок и ряд — разные роды и не сливаются в один
   [
     "commentRunsOf",
@@ -5643,6 +5684,8 @@ export const PREDICATE_CASES = [
   ["barSubjectFlags", "const Global = createGlobalStyle`body { margin: 0; }`;", "style"],
   ["barSubjectFlags", "<Box sx={{ color: \"red\" }} />", "style"],
   ["barSubjectFlags", "const button = tw`px-2`;", "style"],
+  // Обращение, разорванное перед точкой, — как печатает форматтер.
+  ["barSubjectFlags", "const rows = Array\n  .from(items);", "list"],
   ["resourceKindsIn", "window.addEventListener(\"resize\", onResize);", "слушатель события"],
   ["resourceKindsIn", "const t = setTimeout(f, delay);", "таймер"],
   ["resourceKindsIn", "const id = setInterval(f, delay);", "интервал"],
@@ -7019,9 +7062,9 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const a = useCallback(() => go(), []);\nexport const B = memo(View);\nexport const c = computed(() => total());\nexport const d = memoizeOne(calc);", "1:мемо;2:мемо;3:мемо;4:мемо"],
   ["signalsSummary", "src/a.ts\nconst [count, setCount] = useState(0);\nuseEffect(() => {\n  const id = setTimeout(() => log(count), delay);\n  return () => clearTimeout(id);\n}, []);\nuseEffect(() => {\n  window.addEventListener(\"focus\", () => log(count));\n}, []);\nuseEffect(() => {\n  const off = store.subscribe(() => log(count));\n  return off;\n}, []);", "2:однократно/захват;6:однократно/захват;9:однократно/захват;2:порядок"],
   ["signalsSummary", "src/a.ts\nsetTimeout(a, delay);\nsetTimeout(b, delay);\nsetTimeout(c, delay);\nsetInterval(a, delay);\nsetInterval(b, delay);\nsetInterval(c, delay);\nsetImmediate(a, delay);\nsetImmediate(b, delay);\nsetImmediate(c, delay);", ""],
-  ["signalsSummary", "src/a.ts\nexport const a = read() as any; // the reader is untyped\nexport const b = <any>read(); // the reader is untyped", "1:обход/любое;2:обход/любое"],
-  ["signalsSummary", "src/a.ts\nexport const v0 = read() as string; // the reader is untyped\nexport const v1 = read() as number; // the reader is untyped\nexport const v2 = read() as boolean; // the reader is untyped\nexport const v3 = read() as object; // the reader is untyped\nexport const v4 = read() as never; // the reader is untyped\nexport const v5 = read() as bigint; // the reader is untyped\nexport const v6 = read() as symbol; // the reader is untyped", "1:обход/приведение;2:обход/приведение;3:обход/приведение;4:обход/приведение;5:обход/приведение;6:обход/приведение;7:обход/приведение"],
-  ["signalsSummary", "src/a.ts\nexport const v0 = read() as { readonly id: string }; // the reader is untyped\nexport const v1 = read() as [string, number]; // the reader is untyped\nexport const v2 = read() as readonly string[]; // the reader is untyped\nexport const v3 = read() as typeof fallback; // the reader is untyped\nexport const v4 = read() as keyof Shape; // the reader is untyped\nexport const v5 = read() as (A | B); // the reader is untyped\nexport const v6 = read() as \"on\"; // the reader is untyped", "1:обход/приведение;2:обход/приведение;3:обход/приведение;4:обход/приведение;5:обход/приведение;6:обход/приведение;7:обход/приведение"],
+  ["signalsSummary", "src/a.ts\nexport const a = read() as any; // the reader is untyped\nexport const b = <any>read(); // the reader is untyped", "1:обход/любое;2:обход/любое;1:комментарий;2:комментарий"],
+  ["signalsSummary", "src/a.ts\nexport const v0 = read() as string; // the reader is untyped\nexport const v1 = read() as number; // the reader is untyped\nexport const v2 = read() as boolean; // the reader is untyped\nexport const v3 = read() as object; // the reader is untyped\nexport const v4 = read() as never; // the reader is untyped\nexport const v5 = read() as bigint; // the reader is untyped\nexport const v6 = read() as symbol; // the reader is untyped", "1:обход/приведение;2:обход/приведение;3:обход/приведение;4:обход/приведение;5:обход/приведение;6:обход/приведение;7:обход/приведение;1:комментарий;2:комментарий;3:комментарий;4:комментарий;5:комментарий;6:комментарий;7:комментарий"],
+  ["signalsSummary", "src/a.ts\nexport const v0 = read() as { readonly id: string }; // the reader is untyped\nexport const v1 = read() as [string, number]; // the reader is untyped\nexport const v2 = read() as readonly string[]; // the reader is untyped\nexport const v3 = read() as typeof fallback; // the reader is untyped\nexport const v4 = read() as keyof Shape; // the reader is untyped\nexport const v5 = read() as (A | B); // the reader is untyped\nexport const v6 = read() as \"on\"; // the reader is untyped", "1:обход/приведение;2:обход/приведение;3:обход/приведение;4:обход/приведение;5:обход/приведение;6:обход/приведение;7:обход/приведение;1:комментарий;2:комментарий;3:комментарий;4:комментарий;5:комментарий;6:комментарий;7:комментарий"],
   ["signalsSummary", "src/a.ts\nexport const MODES = [\"on\", \"off\"] as const;", ""],
   ["signalsSummary", "src/a.ts\nexport const a = (url: string) => ky.get(url);\nexport const b = (url: string) => ky(url);", "1:внешнее/сеть;2:внешнее/сеть"],
   ["signalsSummary", "src/a.ts\nexport const a = (): string => navigator.language;\nexport const b = (): readonly string[] => navigator.languages;\nexport const c = (): boolean => navigator.onLine;\nexport const d = () => navigator.geolocation;\nexport const e = () => navigator.connection;\nexport const f = (): string => navigator.userAgent;\nexport const g = (): boolean => window.matchMedia(QUERY).matches;\nconst QUERY = \"(prefers-reduced-motion: reduce)\";", "1:внешнее/окружение;2:внешнее/окружение;3:внешнее/окружение;4:внешнее/окружение;5:внешнее/окружение;6:внешнее/окружение;7:внешнее/окружение"],
@@ -7112,10 +7155,10 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const a = \"sk_live_abc\";\nexport const b = \"sk_test_abc\";\nexport const c = \"rk_live_abc\";\nexport const d = \"ghp_abc\";\nexport const e = \"gho_abc\";\nexport const f = \"github_pat_abc\";\nexport const g = \"xoxb-abc\";\nexport const h = \"AKIAABCDEFGHIJKLMNOP\";\nexport const i = \"-----BEGIN RSA PRIVATE KEY-----\";", "1:секрет/литерал;2:секрет/литерал;3:секрет/литерал;4:секрет/литерал;5:секрет/литерал;6:секрет/литерал;7:секрет/литерал;8:секрет/литерал;9:секрет/литерал"],
   ["signalsSummary", "src/a.ts\nexport const a = new Date();\nexport const b = performance.now();\nexport const c = Math.random();\nexport const d = crypto.randomUUID();\nexport const e = crypto.getRandomValues(bytes);", "1:время;2:время;3:время;4:время;5:время;2:измерение"],
   ["signalsSummary", "src/a.ts\nexport const x: any = read();", "1:обход/любое;1:обход/без причины"],
-  ["signalsSummary", "src/a.ts\nexport const x: any = read(); // the reader is untyped", "1:обход/любое"],
+  ["signalsSummary", "src/a.ts\nexport const x: any = read(); // the reader is untyped", "1:обход/любое;1:комментарий"],
   ["signalsSummary", "src/a.ts\nexport const x: unknown = read();", ""],
   ["signalsSummary", "src/a.ts\nexport const element = node as HTMLElement;", "1:обход/приведение;1:обход/без причины"],
-  ["signalsSummary", "src/a.ts\nexport const element = node as HTMLElement; // created above as a div", "1:обход/приведение"],
+  ["signalsSummary", "src/a.ts\nexport const element = node as HTMLElement; // created above as a div", "1:обход/приведение;1:комментарий"],
   ["signalsSummary", "src/a.ts\nimport { a as b } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\nexport { a as b } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\n// @ts-ignore\ngo();", "1:обход/подавление;1:комментарий"],
@@ -7157,7 +7200,20 @@ export const PREDICATE_CASES = [
   ["commentSampleOf", "/** contract of the node */", "contract of the node */"],
   ["commentSampleOf", " * second line of a block", "second line of a block"],
   ["commentSampleOf", "plain text", "plain text"],
-  ["signalsSummary", "src/a.ts\ngo(); // trailing note", ""],
+  // Хвост за кодом и комментарий разметки задают вопрос, как ряд: сверка
+  // прозы их рядами не считает, а держатель комментария обязан видеть.
+  // Две косые в строке текста — не комментарий.
+  ["signalsSummary", "src/a.ts\ngo(); // trailing note", "1:комментарий"],
+  ["signalsSummary", "src/a.ts\nexport const u = \"a // b\";", ""],
+  ["signalsSummary", "src/a.tsx\nexport const A = () => (\n  <p>\n    {/* callers must pass a title */}\n  </p>\n);", "3:комментарий;3:требование"],
+  ["signalsSummary", "src/a.tsx\nexport const A = () => <p>{/* why */}{1}</p>;", "1:комментарий"],
+  ["signalsSummary", "src/a.css\n.a { color: red; } /* warning: hack for one engine */", "1:комментарий/предупреждение"],
+  ["signalsSummary", "src/a.css\n.a { background: url(http://a/b.png); }", "1:поставка/чужой адрес"],
+  // Оборот, разорванный переносом ряда, словарь видит целиком.
+  ["signalsSummary", "src/a.ts\n/* callers */\n/* must pass it sorted */\nexport const f = (xs: number[]) => xs;", "1:комментарий;1:требование"],
+  ["signalsSummary", "src/a.ts\n/**\n * callers\n * must pass it sorted\n */\nexport const f = (xs: number[]) => xs;", "1:комментарий;1:требование"],
+  ["signalsSummary", "src/a.tsx\nexport const A = () => (\n  <p>\n    {/* callers */}\n    {/* must pass a title */}\n  </p>\n);", "3:комментарий;3:требование"],
+  ["signalsSummary", "src/a.ts\n// the list goes into a binary search, so callers\n// must pass it sorted\nexport const f = (xs: number[]) => xs;", "1:комментарий;1:требование"],
   ["signalsSummary", "src/a.ts\nlet open = false;\nuse(open);", "1:имя/булево"],
   ["signalsSummary", "src/a.ts\nlet isOpen = false;\nuse(isOpen);", ""],
   ["signalsSummary", "src/a.ts\nconst cfg = load();\nuse(cfg);", "1:имя/сокращение"],

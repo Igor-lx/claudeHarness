@@ -696,6 +696,12 @@ describe("признаки, видимые текстом, в модели св�
         "src/components/ZzClock/zzWide.ts",
         "export const zzWide = (\n  width: number,\n  strict: boolean,\n): boolean => (strict ? width > 1 : width > 0);\n",
       );
+      // Тип на месте одной строкой: форматтер держит короткий тип в строку,
+      // и поля считают в скобках, а не по строке. Перебор форм `2026-11-30`.
+      put(
+        "src/components/ZzBadge/ZzBadge.tsx",
+        "export const ZzBadge = ({ a, b, c }: { a: boolean; b: boolean; c: boolean }) => <i>{String(a && b && c)}</i>;\n",
+      );
       put(
         "src/components/ZzPrice/ZzPrice.tsx",
         'import { zzMoney } from "../../shared/zzFormat/zzFormat";\nexport const zzPrice = () => zzMoney(3);\nexport const ZzTag = () => <i tabIndex={7} />;\n',
@@ -754,6 +760,9 @@ describe("признаки, видимые текстом, в модели св�
       // Атрибут разметки называет число так же, как ключ объекта.
       expect(tool("levels", "components/ZzPrice/ZzPrice.tsx")).toContain(
         "число: числа без имени: строка 2 3 — components/ZzPrice/ZzPrice.tsx:2",
+      );
+      expect(tool("levels", "components/ZzBadge/ZzBadge.tsx")).toContain(
+        "флаги: булевых полей в типах 3: строка 1, строка 1, строка 1 [вход]",
       );
       const mode = tool("levels", "shared/zzMode/zzMode.ts");
       expect(mode).toContain("флаг: булев параметр либо довод: строка 1 on");
