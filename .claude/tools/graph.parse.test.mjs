@@ -738,4 +738,68 @@ describe("импорт, добавленный в модуль, стоит ка�
       'import { useState } from "react";\nimport type { Ref } from "react";\n\nexport const a = 1;\n',
     );
   });
+  it("адрес от корня — адрес проекта, а не пакет", () => {
+    const src = 'import { z } from "zod";\nimport { b } from "./b";\n\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import { c } from "/src/c";'])).toBe(
+      'import { z } from "zod";\nimport { b } from "./b";\nimport { c } from "/src/c";\n\nexport const a = 1;\n',
+    );
+  });
+  it("комментарии и пустые строки шапку не обрывают", () => {
+    const src =
+      '// lead\nimport { z } from "zod";\n/* one\n   two */\n\nimport { b } from "./b";\n\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import { c } from "./c";'])).toBe(
+      '// lead\nimport { z } from "zod";\n/* one\n   two */\n\nimport { b } from "./b";\nimport { c } from "./c";\n\nexport const a = 1;\n',
+    );
+    expect(
+      withImportsAdded('// lead\nimport type { Note } from "./notes";\n\nexport const a = 1;\n', [
+        'import { useEffect } from "react";',
+      ]),
+    ).toBe(
+      '// lead\nimport { useEffect } from "react";\n\nimport type { Note } from "./notes";\n\nexport const a = 1;\n',
+    );
+  });
+  it("многострочный импорт — одна запись шапки, и имя сливается в него", () => {
+    const src = 'import {\n  a,\n  b,\n} from "./ab";\n\nexport const x = 1;\n';
+    expect(
+      withImportsAdded(src, ['import { c } from "./c";', 'import { d } from "./ab";']),
+    ).toBe('import { a, b, d } from "./ab";\nimport { c } from "./c";\n\nexport const x = 1;\n');
+  });
+  it("импорт по умолчанию не сливается, а повтор того же импорта не добавляется", () => {
+    const src = 'import React from "react";\n\nexport const a = 1;\n';
+    expect(
+      withImportsAdded(src, [
+        'import { b } from "./b";',
+        'import x from "./x";',
+        'import React from "react"; ',
+        'import { c } from "./b"; ',
+      ]),
+    ).toBe(
+      'import React from "react";\nimport { b, c } from "./b";\nimport x from "./x";\n\nexport const a = 1;\n',
+    );
+  });
+  it("пробелы неотформатированного файла шапку не обрывают и слиянию не мешают", () => {
+    const src = 'import { a } from "./m"; \n   \nimport { z } from "./z";\n\nexport const x = 1;\n';
+    expect(
+      withImportsAdded(src, ['import { b } from "./m";', 'import { c } from "./c";']),
+    ).toBe(
+      'import { a, b } from "./m";\n   \nimport { z } from "./z";\nimport { c } from "./c";\n\nexport const x = 1;\n',
+    );
+  });
+  it("файл из одних импортов и файл, начатый пустой строкой", () => {
+    expect(withImportsAdded('import { z } from "zod";\n', ['import { b } from "./b";'])).toBe(
+      'import { z } from "zod";\nimport { b } from "./b";\n',
+    );
+    expect(withImportsAdded("\nexport const a = 1;\n", ['import { b } from "./b";'])).toBe(
+      'import { b } from "./b";\n\nexport const a = 1;\n',
+    );
+  });
+  it("слитый импорт в 80 знаков остаётся строкой, в 81 — переносится", () => {
+    const src = 'import { a } from "./m";\n';
+    expect(withImportsAdded(src, [`import { ${"n".repeat(54)} } from "./m";`])).toBe(
+      `import { a, ${"n".repeat(54)} } from "./m";\n`,
+    );
+    expect(withImportsAdded(src, [`import { ${"n".repeat(55)} } from "./m";`])).toBe(
+      `import {\n  a,\n  ${"n".repeat(55)},\n} from "./m";\n`,
+    );
+  });
 });

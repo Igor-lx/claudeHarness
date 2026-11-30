@@ -7083,6 +7083,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.tsx\nexport const L = () => <ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;", "1:список/ключ по позиции;1:список/без пустого"],
   ["signalsSummary", "src/a.tsx\nexport const L = () => <ul>{items.map((x) => <li key={x}>{x}</li>)}</ul>;", "1:список;1:список/без пустого"],
   ["signalsSummary", "src/a.tsx\nexport const P = () => <Ctx.Provider value={{ a, b }} />;", "1:контекст"],
+  ["signalsSummary", "src/a.tsx\nimport { createContext, use } from \"react\";\n\nconst Locked = createContext(false);\n\nconst Lock = () => (use(Locked) ? <i /> : null);\nconst Save = () => (use(Locked) ? null : <b />);\n\nexport const Footer = ({ locked }: { readonly locked: boolean }) => (\n  <Locked value={locked}>\n    <Lock />\n    <Save />\n  </Locked>\n);", "8:имя/булево"],
   ["signalsSummary", "src/a.tsx\nexport const P = () => <Ctx.Provider value={state} />;", ""],
   ["signalsSummary", "src/a.ts\nwindow.addEventListener(\"scroll\", onScroll);", "1:частое"],
   ["signalsSummary", "src/a.ts\nwindow.addEventListener(\"click\", onClick);", ""],
