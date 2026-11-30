@@ -1774,7 +1774,7 @@ export const BAR_FORMS = {
   C6: [
     "владелец, названный записью неверно, — сверка требует записи у файла с формой состояния, а владельца по коду не проверяет",
     "состояние, поднятое выше нужного, — уровень объявления признак не меряет",
-    "состояние в замыкании фабрики, вызванной при загрузке модуля, и в поле класса — строку состояния дают формы словаря `STATE_FORMS`, а переменную модуля форма «модульная переменная» видит по `let` и по словарю либо множеству `new`, объявленному константой, в начале строки; массив либо объект модуля, объявленный константой и меняемый, — нет",
+    "состояние в замыкании фабрики, вызванной при загрузке модуля, и в поле класса, которое пишут присваиванием, не читающим то же поле, — строку состояния дают формы словаря `STATE_FORMS`, а переменную модуля форма «модульная переменная» видит по `let` и по словарю либо множеству `new`, объявленному константой, в начале строки; массив либо объект модуля, объявленный константой и меняемый, — нет",
   ],
   "C6-бис": [
     "второй писатель через сеттер, контекст, cookie, IndexedDB, адрес страницы, переменную модуля либо узел разметки — писателей по ключу ищут у `localStorage`, `sessionStorage` и `localforage`, остальных берут из записи `04-state.md`",
@@ -1806,7 +1806,7 @@ export const BAR_FORMS = {
     "запрос не через `fetch` (`axios`, своя обёртка) без отмены и запрос вне эффекта — правило линта судит `fetch` в эффекте",
   ],
   C10: [
-    "скрытое изменяемое в поле класса, которое пишут присваиванием, в замыкании либо в объекте, взятом импортом, — признаки видят переменную модуля, контейнер модуля и поле класса, которое копят `++`, `--`, `+=`, `-=`",
+    "скрытое изменяемое в поле класса, которое пишут присваиванием, не читающим то же поле, в замыкании либо в объекте, взятом импортом, — признаки видят переменную модуля, контейнер модуля и поле класса, которое копят составным присваиванием, методом контейнера (`push`, `unshift`, `splice`, `set`, `add`) либо присваиванием, читающим то же поле",
     "зависимость от окружения: размер окна, язык, часовой пояс — признак времени видит часы и случай",
   ],
   C11: [
@@ -2070,7 +2070,7 @@ export const BAR_FORMS = {
     "долгая операция не на промисе и не на `fetch`: кадровый цикл, воркер, подписка через обёртку — признак гонки видит `await` и обработчики промиса, а правило линта — `fetch` в эффекте без отмены",
   ],
   L3: [
-    "повтор нажатия, который запускает синхронную работу либо берёт ответ команды присваиванием (`const saved = await onSave(text)` текстом неотличим от чтения данных) — признаки видят запись в сеть и хранилище, асинхронный результат в состоянии и ожидание отдельным оператором функции, пришедшей входом, её метода записи и обёртки, взятой импортом (признак `полёт`)",
+    "повтор нажатия, который запускает синхронную работу либо берёт ответ команды присваиванием (`const saved = await onSave(text)` текстом неотличим от чтения данных) — признаки видят запись в сеть и хранилище, асинхронный результат в состоянии и ожидание отдельным оператором либо вызов, отброшенный `void`, функции, пришедшей входом — параметром либо полем разобранного входа, — её метода записи и обёртки, взятой импортом (признак `полёт`)",
     "признак полёта есть, а не держит: флаг ставят после ожидания либо не снимают на отказе — признак `полёт` молчит при любом слове полёта в теле (`pending`, `inFlight`, `busy`, `submitting`, `saving`, `disabled`), а держит ли оно, решает чтение",
   ],
   L4: [UNSEEN.network, "ожидание не сети без таймаута: очередь, воркер, блокировка — признак видит обращения к сети"],
@@ -4042,14 +4042,55 @@ const moduleWritesOf = (bare) => {
  * записью: распаковка, `push`, `unshift`, `concat`, `splice` — в функции без
  * проверки той же коллекции. `add` множества и функция, собирающая `new Set`,
  * держат уникальность сами. Строка на функцию и коллекцию. */
+/** Тела функций текста: `[от, до]` — у стрелки с телом-выражением до
+ * запятой либо точки с запятой своего уровня. Метод без `function` и
+ * стрелки сюда не попадает: его место — объявление верхнего уровня. */
+const functionRangesOf = (bare) => {
+  const out = [];
+  for (const m of bare.matchAll(/=>\s*|\bfunction\b[^{;]*\{/g)) {
+    let from = m.index + m[0].length;
+    let to;
+    if (m[0].startsWith("function")) to = closeOf(bare, (from -= 1));
+    else if (bare[from] === "{") to = closeOf(bare, from);
+    else {
+      let depth = 0;
+      for (to = from; to < bare.length; to += 1) {
+        const c = bare[to];
+        if (c === "(" || c === "[" || c === "{") depth += 1;
+        else if (c === ")" || c === "]" || c === "}") {
+          if (depth === 0) break;
+          depth -= 1;
+        } else if (depth === 0 && (c === "," || c === ";")) break;
+      }
+    }
+    if (to > from) out.push([from, to]);
+  }
+  return out;
+};
+/** Место записи и проверки — самая внутренняя функция вокруг, а без неё —
+ * объявление верхнего уровня. Прежде местом было только объявление, и две
+ * функции в теле одного хука считались одним путём: проверка в одной
+ * прикрывала запись без проверки в другой. Перебор форм `2026-11-30`. */
+const placesOf = (bare) => {
+  const spanOf = topSpansOf(bare);
+  const ranges = functionRangesOf(bare);
+  return (i) => {
+    let best = null;
+    for (const r of ranges) if (r[0] <= i && i <= r[1] && (best === null || r[0] > best[0])) best = r;
+    if (best !== null) return best;
+    const from = spanOf(i);
+    return [from, topSpanEnd(bare, from)];
+  };
+};
 const unguardedWritesOf = (bare) => {
   const spanOf = topSpansOf(bare);
+  const placeOf = placesOf(bare);
   const guarded = new Map();
   for (const m of bare.matchAll(
     /([\w$]+)\s*\??\.\s*(?:includes|some|indexOf)\s*\(/g,
   )) {
-    if (!guarded.has(m[1])) guarded.set(m[1], new Set());
-    guarded.get(m[1]).add(spanOf(m.index));
+    if (!guarded.has(m[1])) guarded.set(m[1], []);
+    guarded.get(m[1]).push(placeOf(m.index));
   }
   const out = [];
   for (const [name, spans] of guarded) {
@@ -4066,9 +4107,10 @@ const unguardedWritesOf = (bare) => {
       ),
     )) {
       const s = spanOf(m.index);
-      if (spans.has(s) || seen.has(s)) continue;
+      const place = placeOf(m.index)[0];
+      if (spans.some(([from, to]) => from <= m.index && m.index <= to) || seen.has(place)) continue;
       if (/\bnew\s+Set\s*\(/.test(bare.slice(s, topSpanEnd(bare, s)))) continue;
-      seen.add(s);
+      seen.add(place);
       out.push({ at: m.index, name });
     }
   }
@@ -4078,6 +4120,29 @@ const unguardedWritesOf = (bare) => {
 /** Чтение раскладки, которое заставляет браузер пересчитать её на месте. */
 const LAYOUT_READ =
   /\bgetBoundingClientRect\s*\(|\.\s*(?:offset(?:Width|Height|Top|Left)|client(?:Width|Height)|scroll(?:Top|Left|Width|Height))\b|\bgetComputedStyle\s*\(/g;
+/** Тело цикла после закрывающей скобки заголовка `q`: блок в фигурных
+ * скобках либо один оператор до точки с запятой своего уровня — цикл без
+ * скобок форматтер оставляет как есть, и прежде его тело не читалось вовсе.
+ * Перебор форм `2026-11-30`. */
+const loopBodyOf = (bare, q) => {
+  let b = q + 1;
+  while (/\s/.test(bare[b] ?? "")) b += 1;
+  if (bare[b] === "{") {
+    const e = closeOf(bare, b);
+    return e > b ? [b, e] : null;
+  }
+  let depth = 0;
+  for (let e = b; e < bare.length; e += 1) {
+    const c = bare[e];
+    if (c === "(" || c === "[" || c === "{") depth += 1;
+    else if (c === ")" || c === "]" || c === "}") {
+      if (depth === 0) return e > b ? [b, e] : null;
+      depth -= 1;
+      if (depth === 0 && c === "}") return [b, e + 1];
+    } else if (depth === 0 && c === ";") return [b, e];
+  }
+  return null;
+};
 const codeSignalsOf = (file, text, own) => {
   const bare = bareCodeOf(text);
   const plain = commentlessOf(text);
@@ -4176,11 +4241,8 @@ const codeSignalsOf = (file, text, own) => {
   each(/\.\s*forEach\s*\(\s*async\b/g, bare, (m) => at("пакет", m.index, "forEach(async"));
   each(/\b(?:for|while)\s*\(/g, bare, (m) => {
     const q = closeOf(bare, m.index + m[0].length - 1);
-    if (q < 0) return;
-    const b = bare.indexOf("{", q);
-    if (b < 0 || bare.slice(q + 1, b).trim() !== "") return;
-    const e = closeOf(bare, b);
-    if (e > b && /\bawait\b/.test(bare.slice(b, e))) at("пакет", m.index, "await в цикле");
+    const body = q < 0 ? null : loopBodyOf(bare, q);
+    if (body !== null && /\bawait\b/.test(bare.slice(...body))) at("пакет", m.index, "await в цикле");
   });
 
   // --- асинхронное: результат пишется в состояние --------------------------
@@ -4336,11 +4398,8 @@ const codeSignalsOf = (file, text, own) => {
   });
   each(/\b(?:for|while)\s*\(/g, bare, (m) => {
     const q = closeOf(bare, m.index + m[0].length - 1);
-    if (q < 0) return;
-    const b = bare.indexOf("{", q);
-    if (b < 0 || bare.slice(q + 1, b).trim() !== "") return;
-    const e = closeOf(bare, b);
-    if (e > b) loops.push([b, e]);
+    const body = q < 0 ? null : loopBodyOf(bare, q);
+    if (body !== null) loops.push(body);
   });
   const searched = new Set();
   for (const [from, to] of loops)
@@ -4524,6 +4583,7 @@ const codeSignalsOf = (file, text, own) => {
     if (inner.startsWith("{") && closeOf(inner, 0) === inner.length - 1)
       inner = inner.slice(1, -1);
     const statements = inner
+      .replace(/\n\s*(?=\??\.)/g, "")
       .split(/[;\n]/)
       .map((x) => x.trim())
       .filter((x) => x !== "");
@@ -4818,7 +4878,7 @@ const codeSignalsOf = (file, text, own) => {
     /(?:^|\n)(?:export\s+)?const\s+([\w$]+)\s*(?::(?:[^=\n]|=>)+)?=\s*(?:new\s+(?:Map|Set)\s*(?:<[^>]*>)?\s*\(|\[\s*\]|\{\s*\})/g,
   )) {
     const name = escapeRe(m[1]);
-    const grows = new RegExp("(?<![\\w$.])" + name + "\\s*(?:\\.\\s*(?:set|add|push|unshift)\\s*\\(|\\[[^\\]]+\\]\\s*=(?!=))").test(bare);
+    const grows = new RegExp("(?<![\\w$.])" + name + "\\s*(?:\\.\\s*(?:set|add|push|unshift)\\s*\\(|\\[[^\\]]+\\]\\s*(?:[-+*/%]|\\*\\*|\\?\\?|\\|\\||&&)?=(?![=>]))").test(bare);
     const shrinks = new RegExp("(?<![\\w$.])" + name + "\\s*\\.\\s*(?:delete|clear|splice|shift|pop)\\s*\\(|\\bdelete\\s+" + name + "\\s*\\[|(?<![\\w$.])" + name + "\\s*\\.\\s*length\\s*=(?!=)").test(bare);
     if (grows && !shrinks) at("кэш", m.index + m[0].indexOf(m[1]), m[1]);
   }
@@ -4924,17 +4984,26 @@ const codeSignalsOf = (file, text, own) => {
     if (one.to < 0) continue;
     const code = bare.slice(one.from + 1, one.to);
     if (IN_FLIGHT.test(code)) continue;
+    // Вход — и имя параметра, и поле входа, разобранного на поля: компонент
+    // берёт команду из входа `{ onSave }`. Перебор форм `2026-11-30`.
     const inputs = new Set(
-      topLevelParts(one.params, 0)
-        .map((part) => /^\s*([A-Za-z_$][\w$]*)\s*(?:[?:=]|$)/.exec(part.text)?.[1])
-        .filter((name) => name !== undefined),
+      topLevelParts(one.params, 0).flatMap((part) => {
+        const name = /^\s*([A-Za-z_$][\w$]*)\s*(?:[?:=]|$)/.exec(part.text)?.[1];
+        if (name !== undefined) return [name];
+        const fields = /^\s*\{([^}]*)\}/.exec(part.text)?.[1] ?? "";
+        return fields
+          .split(",")
+          .map((x) => /^\s*(?:\.\.\.)?\s*([A-Za-z_$][\w$]*)/.exec(x.split(":").at(-1).split("=")[0])?.[1])
+          .filter((x) => x !== undefined);
+      }),
     );
-    // Команда — ожидание отдельным оператором: ответ, взятый присваиванием,
+    // Команда — ожидание отдельным оператором либо вызов, отброшенный `void`,
+    // в том числе телом стрелки обработчика: ответ, взятый присваиванием,
     // — запрос, а не повтор операции.
     // Работа входа — и его метод записи (`await api.put(…)`), и обёртка,
     // взятая импортом из проекта; метод чтения (`file.text()`) — запрос.
     // Задача 1-тер мастерской, перебор форм.
-    for (const m of code.matchAll(/(?:^|[;{}\n])\s*(await\s+([A-Za-z_$][\w$]*)\s*(?:\.\s*(?:put|post|patch|delete|remove|save|send|submit|create|update|add|insert|upsert)\w*\s*)?\()/g)) {
+    for (const m of code.matchAll(/(?:^|[;{}\n]|=>)\s*((?:await|void)\s+([A-Za-z_$][\w$]*)\s*(?:\.\s*(?:put|post|patch|delete|remove|save|send|submit|create|update|add|insert|upsert)\w*\s*)?\()/g)) {
       const where = one.from + 1 + m.index + m[0].indexOf(m[1]);
       if ((!inputs.has(m[2]) && !own?.has(m[2])) || repeated.has(where)) continue;
       repeated.add(where);
@@ -4989,7 +5058,12 @@ const codeSignalsOf = (file, text, own) => {
     for (const m of code.matchAll(write)) at("правка входа", one.from + 1 + m.index, m[1] ?? m[2]);
   }
   // Метод копит в поле объекта: ответ зависит от прошлых вызовов (`C10`).
-  each(/\bthis\s*\.\s*([\w$]+)\s*(?:\+\+|--|\+=|-=)/g, bare, (m) => at("поле класса", m.index, m[1]));
+  // Копят и методом контейнера, и присваиванием, которое читает то же поле.
+  each(
+    /\bthis\s*\.\s*([\w$]+)\s*(?:\+\+|--|[-+*/%]=|\?\?=|\.\s*(?:push|unshift|splice|set|add)\s*\(|=(?![=>])[^;\n]*\bthis\s*\.\s*\1\b)/g,
+    bare,
+    (m) => at("поле класса", m.index, m[1]),
+  );
   // Контекст, который читает один потребитель в том же файле (`A10`): хватило
   // бы передать значение.
   for (const m of bare.matchAll(/\bconst\s+([\w$]+)\s*=\s*(?:React\s*\.\s*)?createContext\b/g)) {
@@ -5011,8 +5085,12 @@ const codeSignalsOf = (file, text, own) => {
     if (t < 0 || !bare.startsWith("=>", t)) return;
     let s = t + 2;
     while (/\s/.test(bare[s] ?? "")) s += 1;
-    const end = bare[s] === "{" ? closeOf(bare, s) : bare.indexOf(NEWLINE, s);
-    if (end < 0) return;
+    // Тело-выражение кончается переводом строки, за которым не продолжение
+    // цепочки: форматтер переносит `a\n  .b` и тело на этом не кончается.
+    let end = bare[s] === "{" ? closeOf(bare, s) : bare.indexOf(NEWLINE, s);
+    while (bare[s] !== "{" && end >= 0 && /^\s*\??\./.test(bare.slice(end + 1, end + 40)))
+      end = bare.indexOf(NEWLINE, end + 1);
+    if (end < 0) end = bare.length;
     const body = bare.slice(s, end);
     const own = new Set(
       [def[1] ?? def[2] ?? "", ...[...body.matchAll(/\bconst\s+([\w$]+)/g)].map((x) => x[1])]
@@ -6754,6 +6832,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary","src/a.ts\nexport const keep = async (input: HTMLInputElement, save: (t: string) => Promise<boolean>) => {\n  const ok = await save(input.value);\n  if (ok) input.value = \"\";\n  return ok;\n};","1:целое"],
   ["signalsSummary","src/a.ts\nexport const load = async (file: File, save: (t: string) => Promise<void>) => {\n  const text = await file.text();\n  await save(text.trim());\n};","1:оркестрация;3:полёт"],
   ["signalsSummary","src/a.ts\nexport const run = async (read: () => Promise<string>, save: (t: string) => Promise<void>) => {\n  const t = await read();\n  await save(t);\n};","3:полёт"],
+  ["signalsSummary","src/app/a.tsx\nexport const Save = ({ onSave }: { readonly onSave: () => Promise<void> }) => (\n  <button type=\"button\" onClick={() => void onSave()}>save</button>\n);","2:полёт;2:текст/в разметке"],
   ["signalsSummary","src/a.tsx\nexport function Bar({ percent }: { percent: number }) {\n  return <span style={{ width: `${String(percent)}%` }} />;\n}","2:визуальное/вычислено"],
   ["signalsSummary","src/a.tsx\nexport function Bar() {\n  return <span style={{ width: \"50%\", top: 3 }} />;\n}",""],
   ["signalsSummary","src/shared/notes/authKey.ts\nexport const forget = (): void => {\n  sessionStorage.clear();\n};","2:внешнее/хранилище;2:запись/хранилище;1:область/без слова области"],
@@ -7077,6 +7156,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const a = (note) => {\n  note.title = \"\";\n};\nexport const b = (note: { title: string }) => {\n  note.title = \"\";\n};\nexport const c = (note?: { title: string }) => {\n  if (note) note.title = \"\";\n};\nexport const d = (notes: { title: string }[]) => {\n  for (const note of notes) note.title = \"\";\n  for (let row of notes) row.title = \"\";\n};", "1:целое;4:целое;2:правка входа;5:правка входа;8:правка входа;11:правка входа;12:правка входа"],
   ["signalsSummary", "src/a.ts\nexport const a = (el: Element) => {\n  el.id = \"x\";\n};\nexport const b = (node: Node) => {\n  node.textContent = \"x\";\n};\nexport const c = (target: EventTarget & { value: string }) => {\n  target.value = \"\";\n};", "1:имя/сокращение;1:целое;4:целое;7:целое"],
   ["signalsSummary", "src/a.ts\nexport class Counter {\n  private n = 0;\n  up(): void {\n    this.n++;\n  }\n  down(): void {\n    this.n--;\n  }\n  add(k: number): void {\n    this.n += k;\n  }\n  sub(k: number): void {\n    this.n -= k;\n  }\n}", "4:поле класса;7:поле класса;10:поле класса;13:поле класса"],
+  ["signalsSummary","src/a.ts\nexport class Log {\n  private items: string[] = [];\n  private seen = new Set<string>();\n  private sizes = new Map<string, number>();\n  private cache: string[] | undefined;\n  private n = 1;\n  a(x: string): void {\n    this.items.push(x);\n  }\n  b(x: string): void {\n    this.items.unshift(x);\n  }\n  c(x: string): void {\n    this.items.splice(0, 0, x);\n  }\n  d(x: string): void {\n    this.sizes.set(x, 1);\n  }\n  e(x: string): void {\n    this.seen.add(x);\n  }\n  f(): void {\n    this.cache ??= [];\n  }\n  g(): void {\n    this.n = this.n * 2;\n  }\n}","8:поле класса;11:поле класса;14:поле класса;17:поле класса;20:поле класса;23:поле класса;26:поле класса"],
   ["signalsSummary", "src/a.tsx\nimport { ShareIcon } from \"./icons\";\n\nexport const Share = ({ url }: { readonly url: string }) => (\n  <a href={url}>\n    <ShareIcon />\n  </a>\n);", "4:доступность/без имени;4:вставка/адрес"],
   ["signalsSummary", "src/a.ts\nimport { a as Thing } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\nexport { a as Thing } from \"./b\";", ""],
@@ -7105,6 +7185,8 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nexport const go = async () => {\n  localStorage.setItem(\"k\", await load());\n};", "2:внешнее/хранилище;2:запись/хранилище;2:гонка/без отмены"],
   ["signalsSummary", "src/a.ts\nexport const go = async () => {\n  const v = await load();\n  return v;\n};", ""],
   ["signalsSummary", "src/a.ts\nexport const withLabel = (labels: Labels, name: string): Labels =>\n  labels.items.includes(name) ? labels : { items: [...labels.items, name] };\n\nexport const mergedLabels = (first: Labels, second: Labels): Labels => ({\n  items: [...first.items, ...second.items],\n});", "5:инвариант/без проверки;4:целое;4:целое"],
+  ["signalsSummary","src/a.ts\nexport function makeNames() {\n  const names: string[] = [];\n  function add(name: string): void {\n    if (names.indexOf(name) < 0) names.push(name);\n  }\n  function force(name: string): void {\n    names.push(name);\n  }\n  return { add, force };\n}","7:инвариант/без проверки"],
+  ["signalsSummary","src/a.ts\nexport function makeNames() {\n  const names: string[] = [];\n  const add = (name: string): void => {\n    if (names.indexOf(name) < 0) names.push(name);\n  };\n  const force = (name: string): void => {\n    names.push(name);\n  };\n  return { add, force };\n}","7:инвариант/без проверки"],
   ["signalsSummary", "src/a.ts\nexport const withLabel = (labels: Labels, name: string): Labels =>\n  labels.items.includes(name) ? labels : { items: [...labels.items, name] };\n\nexport const mergedLabels = (first: Labels, second: Labels): Labels => ({\n  items: [...new Set([...first.items, ...second.items])],\n});", "4:целое;4:целое"],
   ["signalsSummary", "src/a.ts\nexport const add = (ids: Set<string>, id: string) => {\n  if (ids.has(id)) return;\n  ids.add(id);\n};\nexport const addAll = (ids: Set<string>, more: string[]) => {\n  for (const id of more) ids.add(id);\n};", ""],
   ["signalsSummary", "src/a.tsx\nexport const L = ({ titles }) =>\n  titles.length === 0 ? <p>None yet</p> : <ul>{titles.map((t) => <li key={t}>{t}</li>)}</ul>;", "2:список;2:текст/в разметке"],
