@@ -561,3 +561,102 @@ export const parserFor = (repoRoot) => {
         parse: (src, file) => parseModuleTs(src, ts, file),
       };
 };
+
+const PRINT_WIDTH = 80;
+const QUOTED_TAIL = /["']([^"']+)["'];?\s*$/;
+const NAMED_IMPORT = /^import\s+(type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["'];?$/;
+const isPackage = (spec) => !spec.startsWith(".") && !spec.startsWith("/");
+
+/** Импорты в шапке модуля: строки начала и конца, адрес, текст одной
+ * строкой. Шапка кончается на первой строке, которая не импорт, не пустая и
+ * не комментарий. */
+const importHeadOf = (lines) => {
+  const found = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (line === "" || line.startsWith("//")) {
+      i += 1;
+      continue;
+    }
+    if (line.startsWith("/*")) {
+      while (i < lines.length && !lines[i].includes("*/")) i += 1;
+      i += 1;
+      continue;
+    }
+    if (!/^import\b/.test(line)) break;
+    let end = i;
+    while (end < lines.length - 1 && !QUOTED_TAIL.test(lines[end])) end += 1;
+    const flat = lines.slice(i, end + 1).join(" ").replace(/\s+/g, " ").trim();
+    found.push({ start: i, end, flat, spec: QUOTED_TAIL.exec(lines[end])?.[1] ?? "" });
+    i = end + 1;
+  }
+  return found;
+};
+
+const namedOf = (flat) => {
+  const m = NAMED_IMPORT.exec(flat);
+  if (m === null) return null;
+  const names = m[2].split(",").map((n) => n.trim()).filter(Boolean);
+  return { typeOnly: m[1] !== undefined, names, spec: m[3] };
+};
+
+const printedNamed = ({ typeOnly, names, spec }) => {
+  const head = "import " + (typeOnly ? "type " : "");
+  const line = head + "{ " + names.join(", ") + ' } from "' + spec + '";';
+  return line.length <= PRINT_WIDTH
+    ? [line]
+    : [head + "{", ...names.map((n) => "  " + n + ","), '} from "' + spec + '";'];
+};
+
+/** Текст модуля с добавленными строками импорта, поставленными так, как их
+ * поставил бы человек: имена — в импорт того же модуля, если он есть; пакет
+ * — за последним пакетом, а без пакетов — первым, отделённый пустой строкой
+ * от адресов проекта; адрес проекта — за последним импортом; в модуле без
+ * импортов — наверх, с пустой строкой перед кодом. Слитый импорт шире
+ * строки печатается по имени на строку, как его печатает форматтер. */
+export const withImportsAdded = (src, imports) => {
+  const eol = src.includes("\r\n") ? "\r\n" : "\n";
+  let lines = src.split(/\r?\n/);
+  for (const one of imports) {
+    const head = importHeadOf(lines);
+    const added = namedOf(one.trim());
+    const same =
+      added === null
+        ? undefined
+        : head.find((h) => {
+            const n = namedOf(h.flat);
+            return n !== null && n.spec === added.spec && n.typeOnly === added.typeOnly;
+          });
+    if (same !== undefined) {
+      const was = namedOf(same.flat);
+      const bare = (n) => n.replace(/^type\s+/, "");
+      const have = new Set(was.names.map(bare));
+      const names = [...was.names, ...added.names.filter((n) => !have.has(bare(n)))];
+      lines = [
+        ...lines.slice(0, same.start),
+        ...printedNamed({ ...was, names }),
+        ...lines.slice(same.end + 1),
+      ];
+      continue;
+    }
+    if (head.some((h) => h.flat === one.trim())) continue;
+    const spec = QUOTED_TAIL.exec(one)?.[1] ?? "";
+    if (head.length === 0) {
+      lines = [one, ...(lines[0] === "" ? [] : [""]), ...lines];
+      continue;
+    }
+    const packages = head.filter((h) => isPackage(h.spec));
+    if (isPackage(spec) && packages.length > 0) {
+      const at = packages.at(-1).end + 1;
+      lines = [...lines.slice(0, at), one, ...lines.slice(at)];
+    } else if (isPackage(spec)) {
+      const at = head[0].start;
+      lines = [...lines.slice(0, at), one, "", ...lines.slice(at)];
+    } else {
+      const at = head.at(-1).end + 1;
+      lines = [...lines.slice(0, at), one, ...lines.slice(at)];
+    }
+  }
+  return lines.join(eol);
+};

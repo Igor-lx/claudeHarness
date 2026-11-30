@@ -9,6 +9,7 @@ import {
   parseModuleTs,
   parserFor,
   regexParser,
+  withImportsAdded,
 } from "./graph.parse.mjs";
 
 /**
@@ -691,5 +692,50 @@ describe("разбор модуля: обе реализации на коде",
     // Тесты режимов несут код посадки строками: его «экспорты» регулярные
     // выражения и находят. Ноль здесь значил бы, что сверять стало нечего.
     expect(extra).toBeGreaterThan(0);
+  });
+});
+
+describe("импорт, добавленный в модуль, стоит как у человека", () => {
+  // Посадка пробы дописывает тело в конец файла, а импорт тела — сюда:
+  // импорт посреди файла и второй импорт того же модуля выдают посаженное.
+  it("файл без импортов получает импорт наверху, отделённый пустой строкой", () => {
+    expect(
+      withImportsAdded("export const a = 1;\n", ['import { useState } from "react";']),
+    ).toBe('import { useState } from "react";\n\nexport const a = 1;\n');
+  });
+  it("имя сливается в импорт того же модуля, а взятое уже имя не повторяется", () => {
+    const src = 'import { useId, useState } from "react";\n\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import { memo, useState } from "react";'])).toBe(
+      'import { useId, useState, memo } from "react";\n\nexport const a = 1;\n',
+    );
+  });
+  it("слитый импорт шире строки переносится по одному имени, как печатает форматтер", () => {
+    const src =
+      'import { useId, useState, type SyntheticEvent } from "react";\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import { memo, useLayoutEffect } from "react";'])).toBe(
+      'import {\n  useId,\n  useState,\n  type SyntheticEvent,\n  memo,\n  useLayoutEffect,\n} from "react";\nexport const a = 1;\n',
+    );
+  });
+  it("импорт пакета встаёт к пакетам, перед адресами проекта", () => {
+    const src =
+      'import { z } from "zod";\n\nimport { toNote } from "./noteDto";\n\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import { useState } from "react";'])).toBe(
+      'import { z } from "zod";\nimport { useState } from "react";\n\nimport { toNote } from "./noteDto";\n\nexport const a = 1;\n',
+    );
+  });
+  it("пакета среди импортов нет — импорт пакета встаёт первым, адрес проекта — последним", () => {
+    const src = 'import type { Note } from "./notes";\n\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import { useEffect } from "react";'])).toBe(
+      'import { useEffect } from "react";\n\nimport type { Note } from "./notes";\n\nexport const a = 1;\n',
+    );
+    expect(withImportsAdded(src, ['import { b } from "./b";'])).toBe(
+      'import type { Note } from "./notes";\nimport { b } from "./b";\n\nexport const a = 1;\n',
+    );
+  });
+  it("импорт только типов в импорт значений не сливается", () => {
+    const src = 'import { useState } from "react";\n\nexport const a = 1;\n';
+    expect(withImportsAdded(src, ['import type { ReactNode } from "react";'])).toBe(
+      'import { useState } from "react";\nimport type { ReactNode } from "react";\n\nexport const a = 1;\n',
+    );
   });
 });

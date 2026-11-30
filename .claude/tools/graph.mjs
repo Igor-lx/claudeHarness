@@ -159,7 +159,12 @@ import {
 } from "./graph.predicates.mjs";
 // Разбор модуля — что он берёт и что отдаёт — одной записью на текст: граф,
 // имена, поверхность и привязки читают её, а не каждый свой образец.
-import { compilerAt, parserFor, regexParser } from "./graph.parse.mjs";
+import {
+  compilerAt,
+  parserFor,
+  regexParser,
+  withImportsAdded,
+} from "./graph.parse.mjs";
 import { stepsTouchedBy } from "./graph.steps.mjs";
 // Конфиги проекта читаются его же загрузчиками, текст — запасной путь.
 import {
@@ -11252,10 +11257,11 @@ if (mode === "bar-probe") {
       if (!r.startsWith(".")) r = "./" + r;
       return r;
     };
-    // Импорт встаёт за последним импортом файла, тело — в конец. Файл без
-    // импортов получает импорт вместе с телом: модуль это допускает. Лист
-    // стилей импортов не разбирает: правило ложится в конец. Ответ — строки
-    // посаженного в файле, с единицы: по ним суд даёт второй вердикт.
+    // Импорт встаёт к импортам файла так, как его поставил бы человек
+    // (`withImportsAdded`), тело — в конец: импорт посреди файла и второй
+    // импорт того же модуля выдавали посаженное. Лист стилей импортов не
+    // разбирает: правило ложится в конец. Ответ — строки посаженного в
+    // файле, с единицы: по ним суд даёт второй вердикт.
     const linesOf = (head, tail) => {
       const from = head.split(NEWLINE).length;
       return [from, from + tail.split(NEWLINE).length - 1];
@@ -11273,20 +11279,8 @@ if (mode === "bar-probe") {
         .filter((l) => !/^import\b/.test(l))
         .join(NEWLINE)
         .replace(/^\n+/, "");
-      let last = -1;
-      const parsed = parseModule(was, f);
-      for (const s of parsed.froms)
-        if (s.keyword === "import") last = Math.max(last, s.end);
-      for (const one of parsed.bare) last = Math.max(last, one.end);
-      if (imports.length > 0 && last >= 0) {
-        const cut = was.indexOf(NEWLINE, last);
-        const at = cut < 0 ? was.length : cut;
-        was = was.slice(0, at) + NEWLINE + imports.join(NEWLINE) + was.slice(at);
-      }
-      const tail =
-        imports.length > 0 && last < 0
-          ? imports.join(NEWLINE) + NEWLINE + NEWLINE + body
-          : body;
+      was = withImportsAdded(was, imports);
+      const tail = body;
       const head = was + (was.endsWith(NEWLINE) ? "" : NEWLINE) + NEWLINE;
       writeFileSync(inBox(f), head + tail + NEWLINE);
       return linesOf(head, tail);
