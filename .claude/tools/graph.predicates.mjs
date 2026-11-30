@@ -1549,11 +1549,11 @@ const UNSEEN = {
   releaseLinted:
     "снятие не на каждой ветке выхода, снятие экземпляра без имени и снятие одноимённого экземпляра в другой области видимости — срез ищет снятие того же экземпляра по имени где угодно в файле, а не его ветку и область; правила линта судят уборку эффекта у слушателя, таймера, интервала и наблюдателей размера и пересечения, а вне эффекта и у прочих ресурсов эти формы не видит никто",
   race:
-    "асинхронный результат, который пишут методом объекта, взятого импортом (`store.set(await …)`), — признак гонки ставится, когда в файле есть `await` либо обработчик промиса (`.then`, `.catch`, `.finally`) и запись: сеттер, `setState`, `.current`, поле `this`, хранилище браузера, `let` модуля, метод либо ключ константы модуля и вызов обёртки, взятой импортом, с ожиданием в доводах",
+    "асинхронный результат, который пишут методом объекта, взятого импортом (`store.set(await …)`), — признак гонки ставится, когда в файле есть `await` либо обработчик промиса (`.then`, `.catch`, `.finally`) и запись: сеттер, `setState`, `.current`, поле `this`, хранилище браузера, `let` модуля, метод, ключ либо поле константы модуля и вызов обёртки, взятой импортом, с ожиданием в доводах",
   flag: "флаг без пометки типа и без умолчания — признак ищет `: boolean` и умолчание `true` либо `false`",
   list: "список, который рисуют не через `.map` в разметке и не элементом, положенным в массив: компонент списка, виртуальный список, обработчик `map`, отданный по имени, — признак видит `.map` в фигурных скобках разметки, `.map`, чья стрелка отдаёт элемент разметки, и `push` элемента разметки",
   motion:
-    "движение средствами, которых нет в образце: `setInterval` со сдвигом, `anime`, `react-transition-group`, `useTransition` — образец знает `requestAnimationFrame`, `animate`, `motion`, `gsap`, `useSpring`, движение листа стилей и `setTimeout` рядом со сменой класса либо стиля в одном файле",
+    "движение средствами, которых нет в образце: `setInterval` со сдвигом, `anime`, `react-transition-group`, `useTransition` — образец знает `requestAnimationFrame`, `animate` методом и функцией, `motion`, `gsap`, `useSpring`, движение листа стилей и `setTimeout` рядом со сменой класса либо стиля в одном файле",
   method: "метод класса и объекта — тела признак ищет у `function` и у `const` со стрелкой",
   repeat:
     "повтор с переименованными именами в другом файле, переставленными строками, расчёт внутри файла не присваиванием и не возвратом, а полем литерала, доводом вызова либо в теле метода — повтор ищут окном нормализованных строк, совпадением тел функций верхнего уровня и формой строки-расчёта внутри файла",
@@ -2058,7 +2058,7 @@ export const BAR_FORMS = {
     "«ещё не пришло» и «пусто», смешанные не выражением умолчания: ветка `if (!data) return []`, тернарник на длине, хранилище состояния вне хука — признак пустоты видит пустоту в типе значения `Map`, `WeakMap` и `Record`, пустое умолчание после вызова, выборки по ключу и поля необязательной цепочки и при разборе, пустое начало хука состояния, записанного после ожидания либо из обработчика промиса, и пустоту либо `null` из перехвата; ответ, сведённый к статусу, спрашивает строка «статус»",
   ],
   K5: [
-    "хранилище через библиотеку-обёртку либо свою обёртку — образец знает `localStorage`, `sessionStorage`, `indexedDB`, `caches` и cookie",
+    "хранилище через библиотеку-обёртку либо свою обёртку — образец знает `localStorage`, `sessionStorage`, `indexedDB`, `caches`, cookie и обёртки `persist`, `persistReducer`, `createJSONStorage`",
   ],
   K6: [
     "хранилище, ключа которого распознаватель не знает: `indexedDB`, cookie, кэш страницы, сервер — строку дают `localStorage`, `sessionStorage` и `localforage`",
@@ -2090,13 +2090,13 @@ export const BAR_FORMS = {
   ],
   M3: [UNSEEN.resourceLinted, UNSEEN.releaseLinted],
   M4: [
-    "список, собранный циклом либо отданный компоненту списка, — признак видит `.map` в разметке, правило линта — массив элементов и `.map` без ключа",
+    "список, собранный циклом либо отданный компоненту списка, и отображение вне фигурных скобок разметки, чьё тело до разметки делает другие шаги, — признак видит `.map` в разметке и отображение `.map` либо `Array.from`, чья стрелка либо `function` сразу отдаёт разметку, правило линта — массив элементов и `.map` без ключа",
     "ключ по позиции в списке, который переставляют, — правило о ключе по позиции стоит предупреждением: переставляется ли список, судит чтение по вопросу модели",
   ],
   M5: [
     "устаревший захват в обработчике вне хука, который читает состояние после ожидания, — правило линта судит списки зависимостей хуков, пометку «захват» признак ставит эффекту с пустыми зависимостями, который читает состояние и заводит таймер, слушатель либо подписку, и ссылке, заведённой замыканием либо значением входа",
   ],
-  M6: ["механическое запоминание через свою обёртку — признак видит вызовы `useMemo`, `useCallback`, `memo`, `computed` и `memoize`"],
+  M6: ["механическое запоминание через свою обёртку — признак видит вызовы `useMemo`, `useCallback`, `memo`, `computed` — и с параметром типа — и `memoize`"],
   A7: [
     "предметное правило в теле компонента, в обработчике события либо в эффекте, без хука запоминания — пометку «правило» признак ставит вычислению на месте внутри `useMemo` либо `computed` хука, отданного наружу",
     "правило в хуке, который не отдан наружу, либо в файле, где хук отдан под именем не с `use`, — признак смотрит хуки, отданные с этим именем",
@@ -3596,11 +3596,15 @@ export const ownStateFormOf = (text) =>
 const OUTSIDE_KINDS = [
   [
     "сеть",
-    /\bfetch\s*\(|\baxios\b(?:\s*\.\s*[a-z]+)?\s*\(|\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\s*\(|\bnavigator\s*\.\s*sendBeacon\s*\(|\b(?:createApi|fetchBaseQuery)\s*\(|\bky\s*(?:\.\s*[a-z]+)?\s*\(/g,
+    // Параметр типа между именем и скобкой (`axios.get<T>(`) — тот же вызов.
+    // Перебор форм `2026-11-30`.
+    /\bfetch\s*\(|\baxios\b(?:\s*\.\s*[a-z]+)?\s*(?:<[^;\n]*?>\s*)?\(|\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\s*\(|\bnavigator\s*\.\s*sendBeacon\s*\(|\b(?:createApi|fetchBaseQuery)\s*\(|\bky\s*(?:\.\s*[a-z]+)?\s*(?:<[^;\n]*?>\s*)?\(/g,
   ],
   [
     "хранилище",
-    /\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\s*\.\s*cookie\b|\bcaches\s*\.\s*(?:open|match|keys|delete)\s*\(|\bpersist\s*\(\s*\(|\b(?:persistReducer|createJSONStorage)\s*\(/g,
+    // `persist` — и над стрелкой, и над другой обёрткой (`persist(immer(…))`),
+    // и с параметром типа. Перебор форм `2026-11-30`.
+    /\b(?:localStorage|sessionStorage|indexedDB)\b|\bdocument\s*\.\s*cookie\b|\bcaches\s*\.\s*(?:open|match|keys|delete)\s*\(|\bpersist\s*(?:<[^;\n]*?>\s*)?\(\s*(?:\(|[\w$]+\s*\()|\b(?:persistReducer|createJSONStorage)\s*\(/g,
   ],
   [
     "адрес",
@@ -4026,7 +4030,13 @@ const moduleWritesOf = (bare) => {
     [
       (n) =>
         new RegExp(
-          "(?<![\\w$.])" + esc(n) + "\\s*(?:\\.\\s*(?:" + BOX_MUTATORS + ")\\s*\\(|\\[[^\\]\\n]*\\]\\s*=(?![=>]))",
+          // Поле константы модуля присваиванием (`state.last = x`) — та же
+          // запись, что ключ в скобках. Перебор форм `2026-11-30`, `L6`.
+          "(?<![\\w$.])" +
+            esc(n) +
+            "\\s*(?:\\.\\s*(?:" +
+            BOX_MUTATORS +
+            ")\\s*\\(|\\[[^\\]\\n]*\\]\\s*=(?![=>])|\\.\\s*[\\w$]+\\s*(?:[-+*/%]|\\?\\?|\\|\\||&&)?=(?![=>]))",
           "g",
         ),
       boxes,
@@ -4303,8 +4313,12 @@ const codeSignalsOf = (file, text, own) => {
     each(/\{\s*[\w$]+(?:\s*\??\.\s*[\w$]+)*\s*\??\.\s*map\s*\(/g, bare, (m) =>
       lists.push([m.index, m[0].replace(/^\{\s*/, "")]),
     );
-    each(/\.\s*map\s*\(\s*(?:\(\s*[^()]*\)|[\w$]+)\s*=>\s*\(?\s*<[A-Za-z]/g, bare, (m) =>
-      lists.push([m.index, "map"]),
+    // Отображение отдаёт разметку и из тела в фигурных скобках, и из
+    // `function`, и вторым доводом `Array.from`. Перебор форм `2026-11-30`.
+    each(
+      /(?:\.\s*map\s*\(|\bArray\s*\.\s*from\s*\(\s*[\w$.?]+\s*,)\s*(?:(?:\(\s*[^()]*\)|[\w$]+)\s*=>\s*(?:\{\s*return\s*)?|function\b[^(]*\([^()]*\)[^{]*\{\s*return\s*)\(?\s*<[A-Za-z]/g,
+      bare,
+      (m) => lists.push([m.index, m[0].startsWith("Array") ? "Array.from" : "map"]),
     );
     // Список, нарисованный циклом: элемент разметки кладут в массив. Свод
     // 3.3.4 прогона `2026-11-14` пропустил журнал, собранный `for … push`.
@@ -4564,7 +4578,9 @@ const codeSignalsOf = (file, text, own) => {
   // зовёт готовую чистую функцию одним вызовом и пометки не получает.
   const exportsHook = /\bexport\s+(?:const|function)\s+use[A-Z]/.test(bare);
   each(
-    /\b(?:useMemo|useCallback|memo)\s*\(|\bcomputed\s*\(|\bmemoize\w*\s*\(/g,
+    // Параметр типа между именем и скобкой (`useMemo<T>(`) — тот же вызов.
+    // Перебор форм `2026-11-30`.
+    /\b(?:useMemo|useCallback|memo)\s*(?:<[^;\n]*?>\s*)?\(|\bcomputed\s*(?:<[^;\n]*?>\s*)?\(|\bmemoize\w*\s*\(/g,
     bare,
     (m) => {
       let mark = "";
@@ -5238,7 +5254,9 @@ const codeSignalsOf = (file, text, own) => {
 
   // --- движение, доступность, вставка, журнал, текст -------------------------
   each(/\brequestAnimationFrame\s*\(/g, bare, (m) => at("движение", m.index, m[0], "кадры"));
-  each(/\.\s*animate\s*\(|\bmotion\s*\.\s*[a-z]+\b|\bgsap\s*\.|\buseSpring\s*\(/g, bare, (m) =>
+  // `animate` — и метод элемента, и функция библиотеки движения
+  // (`animate(node, …)`). Перебор форм `2026-11-30`.
+  each(/\banimate\s*\(|\bmotion\s*\.\s*[a-z]+\b|\bgsap\s*\.|\buseSpring\s*\(/g, bare, (m) =>
     at("движение", m.index, m[0], "код"),
   );
   // Конец движения, угаданный таймером рядом со сменой класса либо стиля:
@@ -5409,7 +5427,7 @@ const styleSignalsOf = (text, project) => {
     at("стиль", fewer[0].index, "." + fewer[0][1], "смешанные имена");
   }
   each(
-    /\btransition\s*:[^;{}]*\b(?:transform|opacity|top|left|right|bottom|width|height|margin|all)\b|\banimation(?:-name)?\s*:|@keyframes\b/g,
+    /\btransition(?:-property)?\s*:[^;{}]*\b(?:transform|opacity|top|left|right|bottom|width|height|margin|all)\b|\banimation(?:-name)?\s*:|@keyframes\b/g,
     (m) => at("движение", m.index, m[0].split(/[\s:]/)[0], "стиль"),
   );
   const lines = text.split(NEWLINE);
@@ -7981,6 +7999,13 @@ export const PREDICATE_CASES = [
   ["signalsSummary","src/a.ts\nexport const a = (xs: number[]) => xs.slice(0).sort();\nexport const b = (xs: number[]) => xs.concat().reverse();","1:копия;2:копия;2:добавление"],
   ["signalsSummary","src/tests/a.test.ts\nit.each([1, 2])(\"runs %i\", (n) => {\n  JSON.parse(String(n));\n});\nvi.useFakeTimers();\nvi.setSystemTime(0);\nassert.notDeepEqual([1], [2]);\nassert.notDeepStrictEqual([1], [2]);","1:тест/без утверждения;4:тест/подмена;5:тест/подмена;6:тест/различие;7:тест/различие"],
   ["signalsSummary","src/tests/a.test.ts\nimport * as notes from \"../notes\";\nfunction isAscending<T>(xs: T[]) {\n  return xs.length > 0;\n}\nconst isPositive = (x: number): boolean => x >= 0;\nit(\"x\", () => {\n  notes.appendNote(\"x\");\n  assert.ok(isAscending([1]));\n  expect([1].every(isPositive)).toBe(true);\n});","2:тест/помощник;5:тест/помощник;7:тест/вызов без утверждения"],
+  ["signalsSummary","src/a.ts\nexport const a = (u: string) => axios.get<Book>(u);\nexport const b = (u: string) => ky.post<Book>(u);","1:внешнее/сеть;2:внешнее/сеть"],
+  ["signalsSummary","src/a.ts\nexport const s = create(persist(immer((set) => ({ n: 0 })), { name: \"n\" }));\nexport const t = create(persist<S>(() => ({ n: 0 }), { name: \"t\" }));","1:внешнее/хранилище;2:внешнее/хранилище"],
+  ["signalsSummary","src/a.ts\nconst box = { last: \"\" };\nexport const a = async (go: () => Promise<string>) => {\n  box.last = await go();\n};","3:гонка/без отмены;3:гонка/общее изменяемое"],
+  ["signalsSummary","src/a.tsx\nexport const L = ({ t }) => {\n  const a = t.map((x) => {\n    return <li key={x}>{x}</li>;\n  });\n  const b = t.map(function rowOf(x) {\n    return <li key={x}>{x}</li>;\n  });\n  const c = Array.from(t, (x) => <li key={x}>{x}</li>);\n  return t.length === 0 ? null : <ul>{a}{b}{c}</ul>;\n};","2:список;5:список;8:список"],
+  ["signalsSummary","src/a.tsx\nexport const a = useMemo<string>(() => x, [x]);\nexport const b = useCallback<Pick>((y) => y, []);\nexport const C = memo<Props>(() => null);\nexport const d = computed<number>(() => 1);","1:мемо;2:мемо;3:мемо;4:мемо"],
+  ["signalsSummary","src/a.ts\nexport const slide = (node: HTMLElement) => animate(node, { x: 1 });","1:движение/код"],
+  ["signalsSummary","src/a.css\n.a {\n  transition-property: opacity;\n}","2:движение/стиль"],
 ];
 
 /**
