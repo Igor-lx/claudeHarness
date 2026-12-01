@@ -19,10 +19,16 @@ for (const one of SAMPLES) {
   const before = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null;
   fs.mkdirSync(path.dirname(at), { recursive: true });
   fs.writeFileSync(at, one.code + "\n");
+  // A change outside code (a policy, a pipeline) is asked only when the
+  // change also has code: `bar` has no subject without it.
+  const mate = one.mate && path.join(stand, one.mate);
+  const mateBefore = mate && fs.readFileSync(mate, "utf8");
+  if (mate) fs.writeFileSync(mate, mateBefore + "export const zzMate = 1;\n");
   let out = "";
   try { out = execFileSync("node", [".claude/tools/graph.mjs", "bar"], { cwd: stand, encoding: "utf8", env: { ...process.env, CLAUDE_CODE_CHILD_SESSION: "" } }); } catch (e) { out = String(e.stdout ?? ""); }
   const proto = fs.existsSync(path.join(stand, ".context/bar-protocol.md")) ? fs.readFileSync(path.join(stand, ".context/bar-protocol.md"), "utf8") : "";
   if (before === null) fs.rmSync(at); else fs.writeFileSync(at, before);
+  if (mate) fs.writeFileSync(mate, mateBefore);
   fs.rmSync(path.join(stand, ".context/bar-protocol.md"), { force: true });
   const rel = one.file.replace(/^src\//, "");
   const rows = [];

@@ -2140,16 +2140,16 @@ export const BAR_FORMS = {
     "логика размеров в коде без чтения раскладки: константа ширины, совпадающая с правилом листа — признак видит чтение раскладки кодом",
   ],
   P1: [
-    "нажатие на своём компоненте — признак перечисляет теги, а правила линта судят теги разметки",
+    "нажатие на своём компоненте — признак видит строчные теги разметки без родной семантики, а правила линта судят теги разметки",
   ],
   P2: [
-    "фокус, снятый свойствами кроме `outline` либо из кода, — признак листа видит `outline: none` и `outline: 0` в листе без `:focus-visible`, а линт листов не читает",
+    "фокус, снятый свойствами кроме `outline` (`box-shadow`, `border`), — признак листа видит `outline` и его продольные свойства со значением `none`, `0`, `transparent` в листе без `:focus-visible`, а линт листов не читает",
     "фокус, потерянный после действия: элемент снят из разметки — признак видит перевод фокуса кодом",
   ],
   P3: [
-    "нажатие на своём компоненте и роль, подменяющая тег, на своём компоненте — признак перечисляет теги, а правила линта судят теги разметки",
+    "нажатие на своём компоненте и роль, подменяющая тег, на своём компоненте — признак видит строчные теги разметки без родной семантики и роли `button`, `link`, `checkbox`, а правила линта судят теги разметки",
   ],
-  "P3-бис": ["жест без клавиатурного пути: `onTouchMove`, свайп, перетаскивание — признак «указатель» знает нажатия и наведение"],
+  "P3-бис": ["жест без клавиатурного пути, собранный библиотекой жестов (`useDrag`, обработчики, разложенные в разметку из объекта) — признак «указатель» видит обработчики указателя, касания и перетаскивания в разметке и подписку на эти события `addEventListener`"],
   P4: [
     "кнопка и ссылка, чья иконка названа не `Icon` и не `…Icon`, — признак видит кнопку и ссылку, чьё содержимое начинается с иконки, картинку без `alt` и поле без подписи, а правила линта — ссылку без содержимого, подпись без поля и фрейм без заголовка",
     "поле с `id`, на который не ссылается ни одна подпись, и поле своим компонентом — признак считает `id` подписью через `htmlFor` и видит теги `input`, `select`, `textarea`",
@@ -2159,7 +2159,7 @@ export const BAR_FORMS = {
     "элемент с состоянием в классе в файле, где у другого элемента есть `disabled`, — признак спрашивает файл целиком и при любом `disabled` не ставится",
   ],
   P5: [
-    "сообщение, которое появляется не через `&&` либо под именем вне словаря, — признак видит `error && <`, `message && <` и родственные",
+    "сообщение под именем вне словаря — признак видит имена ошибки, сообщения, состояния и загрузки перед `&&`, тернарным выражением и ранним возвратом разметки",
     "файл, где `aria-live` есть у другого элемента, — признак спрашивает файл целиком",
   ],
   P6: [
@@ -2167,10 +2167,11 @@ export const BAR_FORMS = {
     "приглушение, объявленное у одного движения, а не у каждого, — признак ищет его где угодно в проекте",
   ],
   Q1: [
-    "вставка разметки через библиотеку либо шаблон (`marked`, `v-html`) — признак видит `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML` и `document.write`, а правило линта — `dangerouslySetInnerHTML`",
+    "вставка разметки через библиотеку либо шаблон (`marked`, `v-html`) — признак видит `dangerouslySetInnerHTML`, присваивание и дописывание `innerHTML` и `outerHTML`, `innerHTML` ключом объекта, `insertAdjacentHTML`, `createContextualFragment`, `document.write` и `writeln`, а правило линта — `dangerouslySetInnerHTML`",
   ],
   Q2: [
     "переход роутером (`navigate(url)`, `router.push(url)`) и адрес в `src` — признак видит присваивание `location`, `assign`, `replace`, `window.open` и `href={…}`, а правила линта — адрес `javascript:` и `target=\"_blank\"` без `rel`",
+    "адрес в `action` формы и `formAction` кнопки — признак их не спрашивает: в React это и функция действия, и адрес, и по тексту их не различить",
   ],
   Q3: [
     "чувствительное в IndexedDB, в адресе страницы либо в теле запроса к стороннему сервису — признаки видят запись в `localStorage`, `sessionStorage`, присваивание cookie и `console`",
@@ -3667,24 +3668,27 @@ const WRITE_KINDS = [
   ["сеть", /\baxios\s*\.\s*(?:post|put|patch|delete)\s*\(/g],
   [
     "хранилище",
-    /\b(?:localStorage|sessionStorage)\s*\.\s*(?:setItem|removeItem|clear)\s*\(|\bdocument\s*\.\s*cookie\s*=(?!=)/g,
+    /\b(?:localStorage|sessionStorage)\s*\.\s*(?:setItem|removeItem|clear)\s*\(|\b(?:localStorage|sessionStorage)\s*(?:\.\s*[\w$]+|\[[^\]]*\])\s*=(?!=)|\bdocument\s*\.\s*cookie\s*=(?!=)/g,
   ],
 ];
 const WRITE_METHOD = /\bmethod\s*:\s*["'`](?:POST|PUT|PATCH|DELETE)["'`]/gi;
-/** Проверка права: роль, владение, разрешение. */
+/** Проверка права: роль с любой стороны сравнения и в `switch`, владение
+ * сравнением идентификатора, разрешение. */
 const RIGHTS_CHECK =
-  /\b(?:isAdmin|isOwner|isModerator|isStaff|isSuperuser|hasRole|hasPermission|checkPermission|userRole)\b|\brole\s*[!=]==?\s*["'`]|\broles\s*\.\s*includes\s*\(|\bpermissions?\s*\.\s*(?:includes|has)\s*\(/g;
-/** Право из данных, которые клиент пишет сам. */
+  /\b(?:isAdmin|isOwner|isModerator|isStaff|isSuperuser|hasRole|hasPermission|checkPermission|userRole)\b|\brole\s*[!=]==?\s*["'`]|["'`]\s*[!=]==?\s*(?:[\w$]+\s*\??\.\s*)*role\b|\bswitch\s*\(\s*(?:[\w$]+\s*\??\.\s*)*role\s*\)|\b(?:owner|author)Id\s*[!=]==?|[!=]==?\s*(?:[\w$]+\s*\??\.\s*)*(?:owner|author)Id\b|\broles\s*\.\s*includes\s*\(|\bpermissions?\s*\.\s*(?:includes|has)\s*\(/g;
+/** Право из данных, которые клиент пишет сам: хранилище вызовом, ключом и
+ * полем, параметры адреса, cookie. */
 const RIGHTS_FROM_CLIENT =
-  /\b(?:localStorage|sessionStorage)\s*\.\s*getItem\s*\(\s*["'`]\w*(?:role|admin|permission|access)\w*["'`]|\bsearchParams\s*\.\s*get\s*\(\s*["'`]\w*(?:role|admin)\w*["'`]/gi;
+  /\b(?:localStorage|sessionStorage)\s*(?:\.\s*getItem\s*\(\s*["'`]|\[\s*["'`]|\.\s*)\w*(?:role|admin|permission|access)\w*\b|(?:\b[\w$]*params|\bURLSearchParams\s*\([^()]*\))\s*\.\s*get\s*\(\s*["'`]\w*(?:role|admin)\w*["'`]|\bdocument\s*\.\s*cookie\b[^;]*?(?:role|admin)/gi;
 /** Переменная окружения, которую сборщик вшивает в поставку, с именем
- * секрета. */
+ * секрета: полем, ключом и деструктуризацией. Читается код со строками. */
 const SECRET_SHIPPED =
-  /\bimport\s*\.\s*meta\s*\.\s*env\s*\.\s*VITE_\w*(?:SECRET|PRIVATE|PASSWORD|TOKEN|API_KEY)\w*|\bprocess\s*\.\s*env\s*\.\s*(?:NEXT_PUBLIC|REACT_APP|EXPO_PUBLIC|PUBLIC|VITE)_\w*(?:SECRET|PRIVATE|PASSWORD|TOKEN|API_KEY)\w*/g;
+  /(?:\bimport\s*\.\s*meta\s*\.\s*env\s*(?:\.\s*|\[\s*["'`])|\{[^{}]*?\b)VITE_\w*(?:SECRET|PRIVATE|PASSWORD|TOKEN|API_?KEY|ACCESS_KEY)\w*|\bprocess\s*\.\s*env\s*\.\s*(?:NEXT_PUBLIC|REACT_APP|EXPO_PUBLIC|PUBLIC|VITE)_\w*(?:SECRET|PRIVATE|PASSWORD|TOKEN|API_?KEY|ACCESS_KEY)\w*/g;
 /** Ключ строкой: платёжный, токен хостинга кода, мессенджера, облака,
- * закрытый ключ. */
+ * закрытый ключ; строка в константе, чьё имя говорит «пароль» либо
+ * «секрет». */
 const SECRET_LITERAL =
-  /["'`](?:sk_live_|sk_test_|rk_live_|ghp_|gho_|github_pat_|xox[bap]-|AKIA[0-9A-Z]{16})[^"'`]*["'`]|-----BEGIN [A-Z ]*PRIVATE KEY-----/g;
+  /["'`](?:sk_live_|sk_test_|rk_live_|ghp_|gho_|github_pat_|xox[bap]-|AKIA[0-9A-Z]{16})[^"'`]*["'`]|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b[A-Z0-9_]*(?:PASSWORD|SECRET)[A-Z0-9_]*\s*=\s*["'`][^"'`]+["'`]/g;
 /** Предмет разделов планки по применимости — в строке кода, в имени модуля
  * и в листе стилей. Раздел по применимости оживает, когда его предмет найден
  * на диске; первый найденный свидетель печатается рядом с расхождением.
@@ -4194,7 +4198,7 @@ const codeSignalsOf = (file, text, own) => {
   each(RIGHTS_FROM_CLIENT, plain, (m) => at("права", m.index, m[0], "из клиента"));
   // Секрет в поставке: переменная окружения с префиксом, который сборщик
   // вшивает в код для браузера, и ключ строкой.
-  each(SECRET_SHIPPED, bare, (m) => at("секрет", m.index, m[0], "в поставку"));
+  each(SECRET_SHIPPED, plain, (m) => at("секрет", m.index, m[0], "в поставку"));
   each(SECRET_LITERAL, plain, (m) => at("секрет", m.index, m[0].slice(0, 12), "литерал"));
   each(CLOCK, bare, (m) => {
     at("время", m.index, m[0]);
@@ -5273,15 +5277,25 @@ const codeSignalsOf = (file, text, own) => {
   // свод `свод.2-3.2` пропустил `setTimeout` на длительность сворачивания (`N1`).
   if (/\bclassList\s*\.\s*(?:add|remove|toggle)\s*\(|\.\s*style\s*\.\s*[\w$]+\s*=(?!=)/.test(bare))
     each(/\bsetTimeout\s*\(/g, bare, (m) => at("движение", m.index, m[0], "таймер"));
+  // Способ ввода подпиской из кода: жест хука не виден в разметке. Перебор
+  // форм задачи 1-тер `2026-12-01`, `P3-бис`.
+  each(/\baddEventListener\s*\(\s*["'`](?:pointer|touch|mouse|drag|dblclick|contextmenu)/g, plain, (m) =>
+    at("доступность", m.index, m[0].replace(/^addEventListener\s*\(\s*/, ""), "указатель"),
+  );
   if (markup) {
+    // Тег разметки без родной семантики — любой строчный, кроме родных
+    // элементов управления; атрибут в скобках перед обработчиком — со
+    // стрелкой и вложенным объектом внутри. Перебор форм `2026-12-01`.
     each(
-      /<(?:div|span|li|td|tr|p|section|article|img|label)\b[^<>]*?\bon(?:Click|MouseDown|MouseUp|PointerDown|PointerUp|KeyDown)\s*=/g,
+      /<(?!(?:button|a|input|select|textarea|summary|option|form)\b)[a-z][\w-]*\b(?:[^<>{}]|\{(?:[^{}]|\{[^{}]*\})*\})*?\bon(?:Click|DoubleClick|ContextMenu|MouseDown|MouseUp|PointerDown|PointerUp|KeyDown)\s*=/g,
       bare,
       (m) => at("доступность", m.index, m[0].split(/\s/)[0], "не кнопка"),
     );
-    each(/\brole\s*=\s*["']button["']/g, plain, (m) => at("доступность", m.index, "role=button", "не кнопка"));
+    each(/\brole\s*=\s*\{?\s*["'](?:button|link|checkbox)["']/g, plain, (m) =>
+      at("доступность", m.index, "role=" + m[0].slice(m[0].search(/["']/) + 1, -1), "не кнопка"),
+    );
     each(
-      /\bon(?:MouseDown|MouseUp|MouseEnter|MouseLeave|TouchStart|TouchEnd|PointerDown|PointerUp)\s*=/g,
+      /\bon(?:MouseDown|MouseUp|MouseEnter|MouseLeave|MouseMove|TouchStart|TouchEnd|TouchMove|PointerDown|PointerUp|PointerMove|DoubleClick|ContextMenu|DragStart|Drop)\s*=/g,
       bare,
       (m) => at("доступность", m.index, m[0].replace(/\s*=$/, ""), "указатель"),
     );
@@ -5307,20 +5321,26 @@ const codeSignalsOf = (file, text, own) => {
       if (before.lastIndexOf("<label") > before.lastIndexOf("</label")) return;
       at("доступность", m.index, m[1], "без имени");
     });
+    // Класс состояния — строкой либо выражением в скобках: условие, шаблон,
+    // `clsx`, поле модуля стилей. Перебор форм `2026-12-01`.
     if (!/\bdisabled\s*=|\baria-disabled\b|\baria-busy\b/.test(plain))
-      each(/className\s*=\s*\{?\s*[`"'][^`"'\n]*\b(?:disabled|loading|busy|pending)\b/g, plain, (m) =>
+      each(/className\s*=\s*(?:\{[^}]*|[`"'][^`"'\n]*)\b(?:disabled|loading|busy|pending)\b/g, plain, (m) =>
         at("доступность", m.index, "className", "состояние"),
       );
-    each(/\.\s*focus\s*\(\s*\)|\bautoFocus\b/g, bare, (m) => at("доступность", m.index, m[0], "фокус"));
+    // Сообщение появляется через `&&`, тернарным выражением либо ранним
+    // возвратом; загрузка — тоже изменение. Перебор форм `2026-12-01`.
     if (!/\baria-live\b|\brole\s*=\s*["'](?:status|alert)["']/.test(plain))
       each(
-        /(?:\b|(?<=[a-z]))(?:err|message|msg|status|notice|warning|success|toast|alert)\w*\s*&&\s*\(?\s*</gi,
+        /(?:\b|(?<=[a-z]))(?:err|message|msg|status|notice|warning|success|toast|alert|loading|pending)\w*\s*(?:&&|\?|\)\s*return)\s*\(?\s*</gi,
         bare,
-        (m) => at("доступность", m.index, m[0].replace(/\s*&&[\s\S]*$/, ""), "без объявления"),
+        (m) => at("доступность", m.index, m[0].match(/^\w+/)[0], "без объявления"),
       );
   }
+  // Фокус кодом и в файле логики: хук переводит его так же, как разметка.
+  // Перебор форм `2026-12-01`, `P2`.
+  each(/\.\s*(?:focus|blur)\s*\(|\bautoFocus\b/g, bare, (m) => at("доступность", m.index, m[0], "фокус"));
   each(
-    /\bdangerouslySetInnerHTML\b|\.\s*(?:innerHTML|outerHTML)\s*=(?!=)|\binsertAdjacentHTML\s*\(|\bdocument\s*\.\s*write\s*\(/g,
+    /\bdangerouslySetInnerHTML\b|\.\s*(?:innerHTML|outerHTML)\s*\+?=(?!=)|\binnerHTML\s*:|\binsertAdjacentHTML\s*\(|\bcreateContextualFragment\s*\(|\bdocument\s*\.\s*write(?:ln)?\s*\(/g,
     bare,
     (m) => at("вставка", m.index, m[0], "разметка"),
   );
@@ -5332,7 +5352,7 @@ const codeSignalsOf = (file, text, own) => {
   for (const m of windowCallsOf(bare))
     if (m[2] === "open") at("вставка", m.index, m[0], "адрес");
   each(/\beval\s*\(|\bnew\s+Function\s*\(|<script\b|<iframe\b/g, bare, (m) => at("вставка", m.index, m[0], "сторонний"));
-  each(/createElement\s*\(\s*["'](?:script|iframe)["']/g, plain, (m) => at("вставка", m.index, m[0], "сторонний"));
+  each(/createElement\s*\(\s*["'`](?:script|iframe)["'`]/g, plain, (m) => at("вставка", m.index, m[0], "сторонний"));
   each(/\bconsole\s*\.\s*(?:log|info|debug|warn|error|trace|table|dir)\s*\(/g, bare, (m) => at("журнал", m.index, m[0]));
   // Чтение раскладки между отметками замера само вызывает пересчёт, который
   // мерят (`S3`). Промах `455` дважды: строка без пометки читалась «нагрузка —
@@ -5428,8 +5448,12 @@ const styleSignalsOf = (text, project) => {
   for (const m of text.matchAll(/@import\s+(?:url\(\s*)?["']?https?:\/\/|\burl\(\s*["']?https?:\/\//g))
     if (bare[m.index] === m[0][0])
       at("поставка", m.index, m[0].replace(/["']/g, "").replace(/\s+/g, " "), "чужой адрес");
-  if (!/:focus-visible\b/.test(bare))
-    each(/\boutline\s*:\s*(?:none|0)\b/g, (m) => at("стиль", m.index, m[0], "без фокуса"));
+  // Фокус снят и продольным свойством, и прозрачным цветом, и прописными.
+  // Перебор форм `2026-12-01`.
+  if (!/:focus-visible\b/i.test(bare))
+    each(/\boutline(?:-style|-width|-color)?\s*:\s*(?:none|0[a-z]*|transparent)\b/gi, (m) =>
+      at("стиль", m.index, m[0], "без фокуса"),
+    );
   if (project.layered && !/@layer\b/.test(bare)) line("стиль", 1, "@layer", "вне слоя");
   const names = [...bare.matchAll(/(?<![\w-])\.([a-zA-Z][\w-]*)(?=[^{};]*\{)/g)];
   const camel = names.filter((m) => /^[a-z]+[A-Z]/.test(m[1]));
@@ -7115,6 +7139,22 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.tsx\nexport const A = () => <a href={next} />;", "1:вставка/адрес"],
   ["signalsSummary", "src/a.tsx\nexport const run = new Function(source);\nexport const S = () => <script src={url} />;\nexport const F = () => <iframe src={url} />;", "1:вставка/сторонний;2:вставка/сторонний;3:вставка/сторонний"],
   ["signalsSummary", "src/a.ts\nexport const tag = document.createElement(\"script\");\nexport const frame = document.createElement(\"iframe\");", "1:внешнее/документ;2:внешнее/документ;1:вставка/сторонний;2:вставка/сторонний"],
+  // Перебор форм задачи 1-тер `2026-12-01`, разделы P и Q: альтернативы,
+  // которыми признаки расширены.
+  ["signalsSummary", "src/a.ts\nlocalStorage.mode = next;\nsessionStorage[key] = next;", "1:внешнее/хранилище;2:внешнее/хранилище;1:запись/хранилище;2:запись/хранилище"],
+  ["signalsSummary", "src/a.ts\nexport const a = \"admin\" === user.role;\nswitch (user.role) {}\nexport const b = note.ownerId === me;\nexport const c = note.authorId !== me;\nexport const d = me === note.ownerId;\nexport const e = me !== note.authorId;", "1:права;2:права;3:права;4:права;5:права;6:права"],
+  ["signalsSummary", "src/a.ts\nexport const a = localStorage[\"role\"];\nexport const b = sessionStorage.adminMode;\nexport const c = new URLSearchParams(location.search).get(\"role\");\nexport const d = params.get(\"admin\");\nexport const e = document.cookie.includes(\"role=x\");\nexport const f = document.cookie.indexOf(\"admin\");", "1:внешнее/хранилище;2:внешнее/хранилище;5:внешнее/хранилище;6:внешнее/хранилище;3:внешнее/адрес;3:внешнее/адрес;1:права/из клиента;2:права/из клиента;3:права/из клиента;4:права/из клиента;5:права/из клиента;6:права/из клиента"],
+  ["signalsSummary", "src/a.ts\nexport const a = import.meta.env[\"VITE_X_TOKEN\"];\nexport const { VITE_Y_SECRET } = import.meta.env;\nexport const b = import.meta.env.VITE_S3_ACCESS_KEY;\nexport const c = process.env.NEXT_PUBLIC_S3_ACCESS_KEY;\nexport const d = import.meta.env.VITE_MAPS_APIKEY;", "1:внешнее/окружение;2:внешнее/окружение;3:внешнее/окружение;4:внешнее/окружение;5:внешнее/окружение;1:секрет/в поставку;2:секрет/в поставку;3:секрет/в поставку;4:секрет/в поставку;5:секрет/в поставку"],
+  ["signalsSummary", "src/a.ts\nexport const ADMIN_PASSWORD = \"x1\";\nexport const SECRET = \"y1\";", "1:секрет/литерал;2:секрет/литерал"],
+  ["signalsSummary", "src/a.ts\nwindow.addEventListener(\"dblclick\", go);\nwindow.addEventListener(\"contextmenu\", go);", "1:доступность/указатель;2:доступность/указатель"],
+  ["signalsSummary", "src/a.tsx\nexport const A0 = () => <button onClick={go} />;\nexport const A1 = () => <a onClick={go} />;\nexport const A2 = () => <input onClick={go} />;\nexport const A3 = () => <select onClick={go} />;\nexport const A4 = () => <textarea onClick={go} />;\nexport const A5 = () => <summary onClick={go} />;\nexport const A6 = () => <option onClick={go} />;\nexport const A7 = () => <form onClick={go} />;\nexport const A8 = () => <h3 onClick={go} />;", "9:доступность/не кнопка;3:доступность/без имени;4:доступность/без имени;5:доступность/без имени"],
+  ["signalsSummary", "src/a.tsx\nexport const B0 = () => <div title=\"x\" onClick={go} />;\nexport const B1 = () => <div onFocus={() => go()} onClick={go} />;\nexport const B2 = () => <div style={{ margin: 0 }} onClick={go} />;\nexport const B3 = () => <div onDoubleClick={go} />;\nexport const B4 = () => <div onContextMenu={go} />;\nexport const B5 = () => <div role=\"link\" />;\nexport const B6 = () => <div role={\"checkbox\"} />;\nexport const B7 = () => <div role=\"button\" />;", "3:величина;1:доступность/не кнопка;2:доступность/не кнопка;3:доступность/не кнопка;4:доступность/не кнопка;5:доступность/не кнопка;6:доступность/не кнопка;7:доступность/не кнопка;8:доступность/не кнопка;4:доступность/указатель;5:доступность/указатель;1:текст/в разметке"],
+  ["signalsSummary", "src/a.tsx\nexport const C0 = () => <button onDoubleClick={go} />;\nexport const C1 = () => <button onContextMenu={go} />;\nexport const C2 = () => <li onDragStart={go} />;\nexport const C3 = () => <ul onDrop={go} />;", "1:доступность/указатель;2:доступность/указатель;3:доступность/указатель;4:доступность/указатель"],
+  ["signalsSummary", "src/a.tsx\nexport const D0 = () => <p className={busy ? \"x loading\" : \"x\"} />;\nexport const D1 = () => <p className=\"x pending\" />;", "1:доступность/состояние;2:доступность/состояние"],
+  ["signalsSummary", "src/a.tsx\nexport const E0 = () => <form>{error ? <p /> : null}</form>;\nexport const E1 = () => {\n  if (error) return <p />;\n  return <form />;\n};\nexport const E2 = () => <form>{loading && <p />}</form>;\nexport const E3 = () => <form>{pending && <p />}</form>;", "1:доступность/без объявления;3:доступность/без объявления;6:доступность/без объявления;7:доступность/без объявления"],
+  ["signalsSummary", "src/a.ts\nexport const go = () => node.blur();", "1:доступность/фокус"],
+  ["signalsSummary", "src/a.ts\nObject.assign(node, { innerHTML: html });\nrange.createContextualFragment(html);\nnode.innerHTML += html;\ndocument.writeln(html);\nexport const tag = document.createElement(`script`);", "5:внешнее/документ;1:вставка/разметка;2:вставка/разметка;3:вставка/разметка;4:вставка/разметка;5:вставка/сторонний"],
+  ["signalsSummary", "src/a.css\n.a:focus { outline-style: none; }\n.b:focus { outline-width: 0px; }\n.c:focus { outline-color: transparent; }\n.d:focus { OUTLINE: NONE; }", "1:стиль/без фокуса;2:стиль/без фокуса;3:стиль/без фокуса;4:стиль/без фокуса"],
   ["signalsSummary", "src/a.ts\nconsole.info(value);\nconsole.debug(value);\nconsole.warn(value);\nconsole.error(value);\nconsole.trace(value);\nconsole.table(value);\nconsole.dir(value);", "1:журнал;2:журнал;3:журнал;4:журнал;5:журнал;6:журнал;7:журнал"],
   ["signalsSummary", "src/a.ts\nperformance.measure(name);\nconsole.time(name);\nconsole.timeEnd(name);\nconsole.timeLog(name);\nexport const watcher = new PerformanceObserver(onEntries);\nexport const started = performance.now();", "6:время;1:измерение;2:измерение;3:измерение;4:измерение;5:измерение;6:измерение"],
   ["signalsSummary", "src/a.tsx\nexport const T0 = () => <p title=\"Hello\" />;\nexport const T1 = () => <img alt=\"Logo\" />;\nexport const T2 = () => <p aria-label=\"Close\" />;\nexport const T3 = () => <Field label=\"Name\" />;", "1:текст/в разметке;2:текст/в разметке;3:текст/в разметке;4:текст/в разметке"],
@@ -7298,12 +7338,12 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.tsx\nexport const L = ({ lines }) => {\n  const rows = [];\n  lines.forEach((line, i) => rows. push ( <li key={i}>{line}</li>));\n  return <ul>{rows}</ul>;\n};", "3:список/ключ по позиции;3:список/без пустого"],
   ["signalsSummary", "src/a.tsx\nexport const L = () => <ul>{items.map((x, index) => <li key={index}>{x}</li>)}</ul>;", "1:список/ключ по позиции;1:список/без пустого"],
   ["signalsSummary", "src/a.tsx\nexport const L = () => <ul>{items.map((x, rowIndex) => <li key={rowIndex}>{x}</li>)}</ul>;", "1:список/ключ по позиции;1:список/без пустого"],
-  ["signalsSummary", "src/a.tsx\nexport const A0 = () => <div onScroll={go} />;\nexport const A1 = () => <div onMouseMove={go} />;\nexport const A2 = () => <div onPointerMove={go} />;\nexport const A3 = () => <div onTouchMove={go} />;\nexport const A4 = () => <div onWheel={go} />;\nexport const A5 = () => <div onDrag={go} />;\nexport const A6 = () => <div onDragOver={go} />;\nexport const watcher = new ResizeObserver(onResize);", "1:частое;2:частое;3:частое;4:частое;5:частое;6:частое;7:частое;8:частое"],
-  ["signalsSummary", "src/a.ts\nwindow.addEventListener(\"mousemove\", go);\nwindow.addEventListener(\"pointermove\", go);\nwindow.addEventListener(\"touchmove\", go);\nwindow.addEventListener(\"wheel\", go);\nwindow.addEventListener(\"resize\", go);\nwindow.addEventListener(\"drag\", go);\nwindow.addEventListener(\"dragover\", go);", "1:частое;2:частое;3:частое;4:частое;5:частое;6:частое;7:частое"],
+  ["signalsSummary", "src/a.tsx\nexport const A0 = () => <div onScroll={go} />;\nexport const A1 = () => <div onMouseMove={go} />;\nexport const A2 = () => <div onPointerMove={go} />;\nexport const A3 = () => <div onTouchMove={go} />;\nexport const A4 = () => <div onWheel={go} />;\nexport const A5 = () => <div onDrag={go} />;\nexport const A6 = () => <div onDragOver={go} />;\nexport const watcher = new ResizeObserver(onResize);", "1:частое;2:частое;3:частое;4:частое;5:частое;6:частое;7:частое;8:частое;2:доступность/указатель;3:доступность/указатель;4:доступность/указатель"],
+  ["signalsSummary", "src/a.ts\nwindow.addEventListener(\"mousemove\", go);\nwindow.addEventListener(\"pointermove\", go);\nwindow.addEventListener(\"touchmove\", go);\nwindow.addEventListener(\"wheel\", go);\nwindow.addEventListener(\"resize\", go);\nwindow.addEventListener(\"drag\", go);\nwindow.addEventListener(\"dragover\", go);", "1:частое;2:частое;3:частое;4:частое;5:частое;6:частое;7:частое;1:доступность/указатель;2:доступность/указатель;3:доступность/указатель;6:доступность/указатель;7:доступность/указатель"],
   ["signalsSummary", "src/a.ts\nexport const w = node.getBoundingClientRect().width;\nnode.style.setProperty(\"--w\", w + \"px\");", "1:раскладка/чтение и запись"],
   ["tagComparisonsOf", "const a = note.kind === \"plain\" ? 1 : 2;\nif (status !== 'ready') go();\nexport const b = kind == \"plain\";", "1:kind=plain;2:status=ready"],
   ["tagComparisonsOf", "if (typeof value === \"string\") go();\nif (typeof note.kind === \"plain\") go();\nif (e.key === \"Enter\") go();\nif (name === \"\") go();", ""],
-  ["signalsSummary", "src/a.ts\nuseEffect(() => {\n  document.querySelector<HTMLInputElement>(\"form input\")?.focus();\n}, []);", "2:внешнее/документ;2:документ;1:однократно"],
+  ["signalsSummary", "src/a.ts\nuseEffect(() => {\n  document.querySelector<HTMLInputElement>(\"form input\")?.focus();\n}, []);", "2:внешнее/документ;2:документ;1:однократно;2:доступность/фокус"],
   ["signalsSummary", "src/a.ts\nexport const f = () => document.getElementById(\"x\");\nexport const g = () => document.getElementsByClassName(\"x\");", "1:внешнее/документ;2:внешнее/документ;1:документ;2:документ"],
   ["signalsSummary", "src/a.ts\nexport const f = (root: HTMLElement) => root.querySelector(\"x\");", ""],
   ["signalsSummary", "src/a.ts\nexport const f = (xs: number[]) => [...xs].sort();\nexport const g = (xs: number[]) => xs.slice().reverse();\nexport const h = (xs: number[]) => [...xs].splice(0);", "1:копия;2:копия;3:копия"],
@@ -7336,7 +7376,7 @@ export const PREDICATE_CASES = [
   ["signalsSummary", "src/a.ts\nimport { a as b } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\nexport { a as b } from \"./b\";", ""],
   ["signalsSummary", "src/a.ts\n// @ts-ignore\ngo();", "1:обход/подавление;1:комментарий"],
-  ["signalsSummary", "src/a.ts\nref.current!.focus();", "1:обход/не пусто;1:обход/без причины"],
+  ["signalsSummary", "src/a.ts\nref.current!.focus();", "1:обход/не пусто;1:обход/без причины;1:доступность/фокус"],
   ["signalsSummary", "src/a.ts\nif (a !== b) go();", ""],
   ["signalsSummary", "src/a.ts\nif (width <= 0) return;", "1:страж"],
   ["signalsSummary", "src/a.ts\nif (!(width > 0)) return;", ""],
