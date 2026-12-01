@@ -845,6 +845,17 @@ describe("держатели спрашивают свой критерий и �
     });
 });
 
+// Ось «ширина пробела»: образцы пишут ровно один пробел там, где признак
+// допускает любой, и мутант признака, ждущий ровно один, выживал (`замыкание.1`).
+const spacedOut = (code) => code.replace(/ /g, "  ");
+
+describe("держатели спрашивают свой критерий и на записи с удвоенными пробелами", () => {
+  for (const one of SAMPLES.filter((s) => spacedOut(s.code) !== s.code))
+    it(`${one.criterion}: ${one.form}`, () => {
+      expect([...askedBy(signalsSummary(`${one.file}\n${spacedOut(one.code)}`))]).toContain(one.criterion);
+    });
+});
+
 it("разрыв перед точкой переносит каждое обращение к члену и не трогает пути и дроби", () => {
   expect(brokenAtDots("import { a } from \"./b\";\nconst x = y.z(1.5).w;")).toBe(
     "import { a } from \"./b\";\nconst x = y\n    .z(1.5)\n    .w;",
