@@ -871,15 +871,23 @@ const codeOnly = (code, f) => {
 const argsOnLines = (code) =>
   codeOnly(code, (part) => part.replace(/\((?=[^)\s])/g, "(\n  ").replace(/([^(\s])\)/g, "$1\n)"));
 const spacedAfterDots = (code) => codeOnly(code, (part) => part.replace(/([\w$)\]])\.(?=[A-Za-z_$])/g, "$1. "));
+// Пробел перед скобкой вызова — только в коде: в листе стилей `url (` уже не функция.
+const spacedBeforeCalls = (code, file) =>
+  /\.(?:css|scss|less)$/.test(file)
+    ? code
+    : codeOnly(code, (part) =>
+        part.replace(/([\w$>])(?<!\b(?:if|for|while|switch|catch|function|return|typeof|await))\(/g, "$1 ("),
+      );
 
 for (const [axis, vary] of [
   ["доводами своими строками", argsOnLines],
   ["с пробелом после точки", spacedAfterDots],
+  ["с пробелом перед скобкой вызова", spacedBeforeCalls],
 ])
   describe(`держатели спрашивают свой критерий и на записи ${axis}`, () => {
-    for (const one of SAMPLES.filter((s) => vary(s.code) !== s.code))
+    for (const one of SAMPLES.filter((s) => vary(s.code, s.file) !== s.code))
       it(`${one.criterion}: ${one.form}`, () => {
-        expect([...askedBy(signalsSummary(`${one.file}\n${vary(one.code)}`))]).toContain(one.criterion);
+        expect([...askedBy(signalsSummary(`${one.file}\n${vary(one.code, one.file)}`))]).toContain(one.criterion);
       });
   });
 
@@ -887,6 +895,8 @@ it("оси пробела не трогают строк и комментари
   const code = "// a.b(c)\nconst x = f(\"a.b(c)\").g;";
   expect(argsOnLines(code)).toBe("// a.b(c)\nconst x = f(\n  \"a.b(c)\"\n).g;");
   expect(spacedAfterDots(code)).toBe("// a.b(c)\nconst x = f(\"a.b(c)\"). g;");
+  expect(spacedBeforeCalls(code, "a.ts")).toBe("// a.b(c)\nconst x = f (\"a.b(c)\").g;");
+  expect(spacedBeforeCalls("a { b: url(c); }", "a.css")).toBe("a { b: url(c); }");
 });
 
 it("разрыв перед точкой переносит каждое обращение к члену и не трогает пути и дроби", () => {
