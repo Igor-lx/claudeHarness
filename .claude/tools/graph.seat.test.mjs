@@ -2685,9 +2685,9 @@ it("каждое чтение часов машины объявлено, а л�
     ]],
     ["graph.predicates.mjs", [
       ["/\\bIntl\\.[A-Z]|\\.toLocale(?:Date|Time)?String\\s*\\(/],", "образец признака в коде проекта, а не чтение"],
-      ["(templated || /\\.(?:toFixed|toLocaleString)\\s*\\(|\\bIntl\\.|", "образец признака в коде проекта, а не чтение"],
+      ["(templated || /\\.(?:toFixed|toLocaleString)\\s*\\(|\\bIntl\\s*\\.|", "образец признака в коде проекта, а не чтение"],
       [".matchAll(/(?<![\\w$.])(?:new\\s+)?RegExp\\s*\\(|\\bnew\\s+Intl", "образец признака в коде проекта, а не чтение"],
-      ["each(/\\.\\s*toFixed\\s*\\(|\\.\\s*toLocale(?:Date|Time)?String\\s*\\(\\s*\\)/g,", "образец признака в коде проекта, а не чтение"],
+      ["/\\.\\s*(?:toFixed|toPrecision|toDateString|toTimeString)\\s*\\(|(?:\\.\\s*toLocale(?:Date|Time)?String|", "образец признака в коде проекта, а не чтение"],
     ]],
   ]);
   const READ = /\bnew Date\(\)|\bDate\.now\(\)|\.localeCompare\(|toLocale|\bIntl\b/;
