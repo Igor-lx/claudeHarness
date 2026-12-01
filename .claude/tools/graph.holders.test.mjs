@@ -856,6 +856,39 @@ describe("держатели спрашивают свой критерий и �
     });
 });
 
+// Ещё две оси пробела, только в коде, а не в строках и комментариях:
+// доводы своими строками — так форматтер переносит длинный вызов, и тело,
+// резанное на первом переводе, его теряло; пробел после точки обращения —
+// признаки его терпят, и терпеть обязаны все (`замыкание.1`).
+const codeOnly = (code, f) => {
+  const kept = [];
+  const masked = code.replace(
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g,
+    (x) => `\u0000${kept.push(x) - 1}\u0000`,
+  );
+  return f(masked).replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)]);
+};
+const argsOnLines = (code) =>
+  codeOnly(code, (part) => part.replace(/\((?=[^)\s])/g, "(\n  ").replace(/([^(\s])\)/g, "$1\n)"));
+const spacedAfterDots = (code) => codeOnly(code, (part) => part.replace(/([\w$)\]])\.(?=[A-Za-z_$])/g, "$1. "));
+
+for (const [axis, vary] of [
+  ["доводами своими строками", argsOnLines],
+  ["с пробелом после точки", spacedAfterDots],
+])
+  describe(`держатели спрашивают свой критерий и на записи ${axis}`, () => {
+    for (const one of SAMPLES.filter((s) => vary(s.code) !== s.code))
+      it(`${one.criterion}: ${one.form}`, () => {
+        expect([...askedBy(signalsSummary(`${one.file}\n${vary(one.code)}`))]).toContain(one.criterion);
+      });
+  });
+
+it("оси пробела не трогают строк и комментариев", () => {
+  const code = "// a.b(c)\nconst x = f(\"a.b(c)\").g;";
+  expect(argsOnLines(code)).toBe("// a.b(c)\nconst x = f(\n  \"a.b(c)\"\n).g;");
+  expect(spacedAfterDots(code)).toBe("// a.b(c)\nconst x = f(\"a.b(c)\"). g;");
+});
+
 it("разрыв перед точкой переносит каждое обращение к члену и не трогает пути и дроби", () => {
   expect(brokenAtDots("import { a } from \"./b\";\nconst x = y.z(1.5).w;")).toBe(
     "import { a } from \"./b\";\nconst x = y\n    .z(1.5)\n    .w;",

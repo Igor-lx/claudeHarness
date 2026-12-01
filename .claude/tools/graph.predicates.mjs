@@ -3416,6 +3416,25 @@ export const closeOf = (text, at) => {
   return -1;
 };
 
+/** Конец тела-выражения от `from`: точка с запятой либо перевод строки на
+ * глубине ноль, за которым не продолжение цепочки, либо закрытие внешней
+ * скобки. Перевод внутри скобок тело не кончает: форматтер переносит доводы
+ * длинного вызова своими строками, и тело, резанное на первом переводе,
+ * теряло всё после открытой скобки. */
+export const exprEndOf = (text, from) => {
+  let depth = 0;
+  for (let k = from; k < text.length; k += 1) {
+    const c = text[k];
+    if (c === "(" || c === "[" || c === "{") depth += 1;
+    else if (c === ")" || c === "]" || c === "}") {
+      depth -= 1;
+      if (depth < 0) return k;
+    } else if (depth === 0 && (c === ";" || (c === NEWLINE && !/^\s*\??\./.test(text.slice(k + 1, k + 40)))))
+      return k;
+  }
+  return text.length;
+};
+
 /** Позиция первого знака после пометки типа ответа, начиная с `from` — места
  * сразу за списком параметров: там стоит стрелка либо тело. Пометки нет —
  * первый непробельный знак; пометка не кончилась стрелкой либо телом —
@@ -4273,7 +4292,7 @@ const codeSignalsOf = (file, text, own) => {
   // Текст сравнивают и `endsWith`, `indexOf`, `search`, регулярным
   // выражением и `switch`; `String()` берёт и имя, пойманное перехватом.
   // Перебор форм `2026-11-30`.
-  each(/\.message\s*[!=]=|\.message\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf|search)\s*\(|\.\s*toString\s*\(\s*\)\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf)\s*\(|\.\s*test\s*\(\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*message\b|\bswitch\s*\(\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*message\s*\)/g, bare, (m) =>
+  each(/\.\s*message\s*[!=]=|\.\s*message\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf|search)\s*\(|\.\s*toString\s*\(\s*\)\s*\.\s*(?:includes|startsWith|endsWith|match|indexOf)\s*\(|\.\s*test\s*\(\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*message\b|\bswitch\s*\(\s*[\w$?]+(?:\s*\.\s*[\w$?]+)*?\s*\.\s*message\s*\)/g, bare, (m) =>
     at("текст отказа", m.index, m[0]),
   );
   const caughtNames = new Set(["error", "err", "e", "reason", "cause", "failure"]);
@@ -4673,16 +4692,18 @@ const codeSignalsOf = (file, text, own) => {
     let inner = arrow[1].trim();
     if (inner.startsWith("{") && closeOf(inner, 0) === inner.length - 1)
       inner = inner.slice(1, -1);
-    const statements = inner
-      .replace(/\n\s*(?=\??\.)/g, "")
-      .split(/[;\n]/)
-      .map((x) => x.trim())
-      .filter((x) => x !== "");
+    const statements = [];
+    for (let k = 0; k < inner.length; ) {
+      const e = exprEndOf(inner, k);
+      statements.push(inner.slice(k, e).trim());
+      k = e + 1;
+    }
+    const written = statements.filter((x) => x !== "");
     if (
-      statements.length > 0 &&
-      statements.every((x) => new RegExp("^" + SETTER + "[\\s\\S]*\\)$").test(x))
+      written.length > 0 &&
+      written.every((x) => new RegExp("^" + SETTER + "[\\s\\S]*\\)$").test(x))
     )
-      at("эффект", m.index, statements[0].replace(/\(.*$/, ""), "только запись");
+      at("эффект", m.index, written[0].replace(/\([\s\S]*$/, ""), "только запись");
   });
   const setters = new Map();
   each(/(?<![\w$.])(set(?!Timeout\b|Interval\b|Immediate\b)[A-Z][\w$]*)\s*\(/g, bare, (m) => {
@@ -4850,7 +4871,7 @@ const codeSignalsOf = (file, text, own) => {
   }
   // Сортировка ради одного крайнего элемента: полный порядок там, где хватит
   // одного прохода (`G1`, `G6-кватер`). Промах свода пробы `2026-11-18`.
-  each(/\.(?:sort|toSorted)\s*\(/g, bare, (m) => {
+  each(/\.\s*(?:sort|toSorted)\s*\(/g, bare, (m) => {
     const close = closeOf(bare, m.index + m[0].length - 1);
     if (close < 0) return;
     if (/^\s*(?:\[\s*0\s*\]|\.\s*(?:at|pop|shift)\s*\()/.test(bare.slice(close + 1, close + 40)))
@@ -4865,7 +4886,7 @@ const codeSignalsOf = (file, text, own) => {
     );
     if (
       /\.reduce(?:Right)?\s*\(|\bMath\s*\.\s*\w+\s*\(|[\w)\]]\s*[*%]\s*[\w(]/.test(bare.slice(one.from + 1, one.to)) &&
-      (templated || /\.(?:toFixed|toLocaleString)\s*\(|\bIntl\s*\.|["'][^"'\n]*\S[^"'\n]*["']\s*\+|\+\s*["'][^"'\n]*\S/.test(said))
+      (templated || /\.\s*(?:toFixed|toLocaleString)\s*\(|\bIntl\s*\.|["'][^"'\n]*\S[^"'\n]*["']\s*\+|\+\s*["'][^"'\n]*\S/.test(said))
     )
       at("оформление", one.at, one.name);
   }
@@ -4899,7 +4920,7 @@ const codeSignalsOf = (file, text, own) => {
   for (const one of bodies) {
     if (one.to < 0) continue;
     const code = bare.slice(one.from + 1, one.to);
-    const clear = /\.value\s*=\s*(["'`])\1|\bset[A-Z][\w$]*\s*\(\s*(["'`])\2\s*\)/.exec(code);
+    const clear = /\.\s*value\s*=\s*(["'`])\1|\bset[A-Z][\w$]*\s*\(\s*(["'`])\2\s*\)/.exec(code);
     if (clear === null) continue;
     const where = one.from + 1 + clear.index;
     if (cleared.has(where)) continue;
@@ -5176,11 +5197,7 @@ const codeSignalsOf = (file, text, own) => {
     if (t < 0 || !bare.startsWith("=>", t)) return;
     let s = t + 2;
     while (/\s/.test(bare[s] ?? "")) s += 1;
-    // Тело-выражение кончается переводом строки, за которым не продолжение
-    // цепочки: форматтер переносит `a\n  .b` и тело на этом не кончается.
-    let end = bare[s] === "{" ? closeOf(bare, s) : bare.indexOf(NEWLINE, s);
-    while (bare[s] !== "{" && end >= 0 && /^\s*\??\./.test(bare.slice(end + 1, end + 40)))
-      end = bare.indexOf(NEWLINE, end + 1);
+    let end = bare[s] === "{" ? closeOf(bare, s) : exprEndOf(bare, s);
     if (end < 0) end = bare.length;
     const body = bare.slice(s, end);
     const own = new Set(
@@ -5611,8 +5628,11 @@ const testSignalsOf = (text, own) => {
   // выброшен: строка исполнена ради покрытия (`J3`). Свод `свод.2-3.3`, промах
   // `419`: ветка поиска шла вызовом, утверждение стояло на пустом запросе.
   if (own !== undefined && own.size > 0)
-    for (const m of bare.matchAll(/(?<=[;{}\n]\s*)(?:await\s+)?([A-Za-z_$][\w$]*)(?:\s*\.\s*[\w$]+)*\s*\([^;\n]*\)\s*;/g))
-      if (own.has(m[1])) at("тест", m.index, m[1], "вызов без утверждения");
+    for (const m of bare.matchAll(/(?<=[;{}\n]\s*)(?:await\s+)?([A-Za-z_$][\w$]*)(?:\s*\.\s*[\w$]+)*\s*\(/g)) {
+      const q = closeOf(bare, m.index + m[0].length - 1);
+      if (q >= 0 && /^\s*;/.test(bare.slice(q + 1)) && own.has(m[1]))
+        at("тест", m.index, m[1], "вызов без утверждения");
+    }
   // Ожидаемое, взятое из проверяемого кода — его функцией либо константой,
   // — сдвигается вместе с кодом: тест сверяет код с ним самим. Имена
   // проекта — то, что тест берёт импортом из файлов проекта, не из тестов.
