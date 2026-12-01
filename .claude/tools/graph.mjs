@@ -4379,8 +4379,9 @@ const isPublishedManifest = (pkg) =>
   pkg.private !== true && ["exports", "main", "module", "files"].some((k) => pkg[k] != null);
 
 /** Где проект описывает конвейер: папки описаний и файлы в корне. Один список
- * на три вопроса — тексты для шага выкладки, свидетель раздела U и сверку
- * «Конвейер зовёт проверки»: копий было три, и `.circleci` знали две. */
+ * на четыре вопроса — тексты для шага выкладки, свидетель раздела U, сверку
+ * «Конвейер зовёт проверки» и строку конвейера модели свода: копий было
+ * три, и `.circleci` знали две. */
 const CI_DIRS = [".github/workflows", ".circleci"];
 const CI_FILES = [
   ".gitlab-ci.yml",
@@ -13295,7 +13296,10 @@ const manifestShiftsOf = () => {
       out.push({
         what:
           name + "@" + spec + " в " + part + (before === undefined ? " — новая" : " — было " + before),
-        mark: /^[\^~]|[*x]|>=|\|\|/.test(String(spec)) ? "диапазон" : "",
+        // Закреплена ли версия, решает тот же помощник, что сверка «Версии
+        // зависимостей закреплены»: свой образец не видел `latest`, `4.1`,
+        // `>4` и ветку репозитория. Перебор форм `2026-12-01`, `R1-бис`.
+        mark: part !== "peerDependencies" && !isPinnedSpec(spec) ? "диапазон" : "",
       });
     }
   return out;
@@ -13370,10 +13374,20 @@ const packageShiftsNow = (subject) => {
  * политика источников, конвейер, запись о бюджете поставки. Предмет свода —
  * код и стили, такая правка в него не входит, и «чисто» по этим критериям
  * стояло ни на чём. Найдено ревьюерами проб. */
-const SETUP_PIPELINE =
-  /^(?:\.github\/workflows\/|\.gitlab-ci\.ya?ml$|\.circleci\/|azure-pipelines\.ya?ml$|bitbucket-pipelines\.ya?ml$|Jenkinsfile$)/;
+// Конвейер — места его описания из общего списка, свои действия и хуки
+// коммита, которые зовут проверки, и звенья цепочки в манифесте. Своя копия
+// списка не знала `.drone.yml` и `.woodpecker.yml`. Перебор форм
+// `2026-12-01`, `U1`.
+const SETUP_HOOKS =
+  /^(?:\.github\/actions\/|\.husky\/|\.?lefthook\.ya?ml$|\.pre-commit-config\.ya?ml$|\.lintstagedrc|lint-staged\.config\.)/;
+const isPipelinePlace = (where) =>
+  CI_DIRS.some((dir) => where.startsWith(dir + "/")) ||
+  CI_FILES.includes(where.replace(/\.yaml$/, ".yml")) ||
+  SETUP_HOOKS.test(where);
 const SETUP_POLICY = /Content-Security-Policy/i;
-const SETUP_BUDGET = /бюджет|поставк|budget|size-?limit|bundlesize|maxSize/i;
+// Бюджет и в имени файла (`.size-limit.json`), и ключом сборщика.
+const SETUP_BUDGET =
+  /бюджет|поставк|budget|size-?limit|bundlesize|maxSize|chunkSizeWarningLimit|max(?:Asset|Entrypoint)Size/i;
 const setupShiftsOf = () => {
   const out = [];
   const skip = new Set(
@@ -13392,16 +13406,35 @@ const setupShiftsOf = () => {
     if (inBase && trimmedPath(abs) !== trimmedPath(path.join(BASE, "01-facts.md"))) continue;
     const now = existsSync(abs) ? readFileSync(abs, "utf8") : "";
     const was = headTextOf(abs) ?? "";
-    if (SETUP_PIPELINE.test(where))
+    if (isPipelinePlace(where))
       out.push({ where, mark: "конвейер", what: "правка конвейера проверок" });
+    if (CONFIG.manifest != null && trimmedPath(abs) === trimmedPath(path.join(BASE, CONFIG.manifest))) {
+      const scripts = (text) => {
+        try {
+          return parseJson(text || "{}").scripts ?? {};
+        } catch {
+          return {};
+        }
+      };
+      const [then, nowScripts] = [scripts(was), scripts(now)];
+      const links = new Set(chainDeclared.map((e) => e.name));
+      const shifted = [...new Set([...Object.keys(then), ...Object.keys(nowScripts)])].filter(
+        (name) => links.has(name) && then[name] !== nowScripts[name],
+      );
+      if (shifted.length > 0)
+        out.push({ where, mark: "конвейер", what: "правка звеньев цепочки проверок: " + shifted.join(", ") });
+    }
     if (SETUP_POLICY.test(now) || SETUP_POLICY.test(was))
       out.push({ where, mark: "политика источников", what: "правка файла с политикой источников" });
     const before = new Set(was.split(LF));
     const after = new Set(now.split(LF));
-    const moved = [
+    const changed = [
       ...[...after].filter((l) => !before.has(l)),
       ...[...before].filter((l) => !after.has(l)),
-    ].find((l) => SETUP_BUDGET.test(l));
+    ];
+    const moved = SETUP_BUDGET.test(path.basename(where))
+      ? changed.find((l) => l.trim() !== "")
+      : changed.find((l) => SETUP_BUDGET.test(l));
     if (moved !== undefined)
       out.push({
         where,

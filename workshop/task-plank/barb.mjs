@@ -18,7 +18,9 @@ for (const one of SAMPLES) {
   const at = path.join(stand, one.file);
   const before = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null;
   fs.mkdirSync(path.dirname(at), { recursive: true });
-  fs.writeFileSync(at, one.code + "\n");
+  // A sample may edit the file instead of replacing it: a manifest keeps
+  // its other fields, and only the edit is the change.
+  fs.writeFileSync(at, typeof one.code === "function" ? one.code(before ?? "") : one.code + "\n");
   // A change outside code (a policy, a pipeline) is asked only when the
   // change also has code: `bar` has no subject without it.
   const mate = one.mate && path.join(stand, one.mate);
@@ -33,7 +35,8 @@ for (const one of SAMPLES) {
   const rel = one.file.replace(/^src\//, "");
   const rows = [];
   for (const line of proto.split("\n")) {
-    const c = line.split("|").map((x) => x.trim());
+    // A cell may hold an escaped bar (`\|`): split on bare bars only.
+    const c = line.split(/(?<!\\)\|/).map((x) => x.trim());
     if (!/^П\d+$/.test(c[1] ?? "")) continue;
     if (!(c[3] ?? "").includes(rel) && !(c.slice(4).join(" ")).includes(path.basename(one.file))) continue;
     rows.push([c[2], c[6] ?? "", ""]);

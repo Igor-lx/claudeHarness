@@ -5643,6 +5643,29 @@ describe("признаки по всей планке в модели свода
       expect(has(setup, "настройка", "политика источников", "zzpolicy.html")).toBe(true);
       expect(has(setup, "настройка", "бюджет", ".context/01-facts.md")).toBe(true);
       expect(has(setup, "настройка", "бюджет", ".context/00-map.md")).toBe(false);
+
+      // Перебор форм `2026-12-01`. Закреплена ли версия, решает помощник
+      // сверки: `latest` — диапазон, одноранговая — нет. Конвейер — и место
+      // общего списка (`.drone.yml`), и хук коммита, и звено цепочки в
+      // манифесте; бюджет — и именем файла, и ключом сборщика.
+      const pinned = JSON.parse(fs.readFileSync(pkgAt, "utf8"));
+      pinned.dependencies = { ...pinned.dependencies, "zz-lib": "latest" };
+      pinned.peerDependencies = { "zz-peer": ">=1" };
+      pinned.scripts = { ...pinned.scripts, check: pinned.scripts.check + " && npm run zz" };
+      fs.writeFileSync(pkgAt, JSON.stringify(pinned, null, 2) + "\n");
+      put(".drone.yml", "steps:\n  - commands:\n      - npm run check\n");
+      put(".husky/pre-commit", "npm test\n");
+      put(".size-limit.json", '[{ "path": "dist/*.js", "limit": "60 kB" }]\n');
+      put("vite.config.zz.ts", "export const build = { chunkSizeWarningLimit: 600 };\n");
+      tool("bar");
+      const more = modelOf(box);
+      expect(more.filter((r) => r.sort === "зависимость" && r.mark === "диапазон")).toHaveLength(1);
+      expect(fs.readFileSync(path.join(box, ".context", "bar-protocol.md"), "utf8")).toContain("zz-lib@latest");
+      expect(has(more, "настройка", "конвейер", ".drone.yml")).toBe(true);
+      expect(has(more, "настройка", "конвейер", ".husky/pre-commit")).toBe(true);
+      expect(has(more, "настройка", "конвейер", "package.json")).toBe(true);
+      expect(has(more, "настройка", "бюджет", ".size-limit.json")).toBe(true);
+      expect(has(more, "настройка", "бюджет", "vite.config.zz.ts")).toBe(true);
     } finally {
       fs.rmSync(box, { recursive: true, force: true });
     }
