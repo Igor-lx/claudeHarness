@@ -10,7 +10,8 @@ const target = path.join(seat, ".claude/tools/graph.predicates.mjs");
 const orig = fs.readFileSync(target, "utf8");
 const starts = [0];
 for (let i = 0; i < orig.length; i += 1) if (orig[i] === "\n") starts.push(i + 1);
-const offset = (p) => starts[p.line - 1] + p.column - 1;
+const shift = Number(process.env.SHIFT ?? 0);
+const offset = (p) => starts[p.line - 1 + shift] + p.column - 1;
 const only = onlyFile ? new Set(JSON.parse(fs.readFileSync(onlyFile, "utf8"))) : null;
 const r = JSON.parse(fs.readFileSync(report, "utf8"));
 const list = Object.values(r.files)
