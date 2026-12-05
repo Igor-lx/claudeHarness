@@ -2306,6 +2306,19 @@ describe("песочница пробы: пакеты проекта", () => {
       fs.writeFileSync(manifestAt, JSON.stringify(manifest));
       fs.writeFileSync(path.join(pkgDir, "index.js"), "module.exports = 1;\n");
       fs.mkdirSync(path.join(modules, ".vite"), { recursive: true });
+      // Своя книга из одной посадки кодом: из книги обвязки выпадала посадка
+      // листом стилей, и линт отвечал «в предмете нет файлов кода».
+      fs.writeFileSync(
+        path.join(box, ".claude", "tools", "bar-probes.json"),
+        JSON.stringify({
+          plants: [{
+            criterion: "H4",
+            why: "имя без потребителя",
+            create: { path: "shared/zzPkgLint/zzPkgLint.ts", text: "export const zzPkgLint = (n: number): number => n;\n" },
+          }],
+          covers: [],
+        }),
+      );
       // Путь поиска пакетов пуст: иначе линт находился бы в пакетах хозяина,
       // и ответ зависел бы от машины, на которой идут тесты.
       const env = { ...process.env, NODE_PATH: "" };
