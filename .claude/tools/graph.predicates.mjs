@@ -5824,6 +5824,13 @@ export const PREDICATE_CASES = [
   ["functionSpansOf", "x => ;", ""],
   // Тело цикла блоком, оператором до точки с запятой и до скобки своего
   // уровня, объектом в конце; пустое тело и конец текста тела не дают.
+  // Пометка остановки и строка текста разметки — по первому знаку текста,
+  // а не по тегу перед ним: тест держателей сверяет только спрошенные
+  // критерии, и мутанты места и пометки выживали (`замыкание.1в`).
+  ["signalsSummary", "src/shared/a.ts\nexport const guard = (draft: () => string): void => {\n  addEventListener(\"pagehide\", () => {\n    void fetch(\"/api/drafts\", { method: \"POST\", body: draft() });\n  });\n};", "3:внешнее/сеть;3:запись/сеть;2:остановка/запрос без keepalive"],
+  ["signalsSummary", "src/shared/a.ts\nexport const guard = (draft: () => string): void => {\n  window.onpagehide = () => {\n    void fetch(\"/api/drafts\", { method: \"POST\", body: draft() });\n  };\n};", "3:внешнее/сеть;3:запись/сеть;2:остановка/запрос без keepalive"],
+  ["signalsSummary", "src/app/a.tsx\nexport const Title = () => (\n  <h2>\nShelves of notes\n  </h2>\n);", "3:текст/в разметке"],
+  ["signalsSummary", "src/app/a.tsx\nexport const Count = ({ n }: { readonly n: number }) => (\n  <p>\n    {n}\n    shelves left\n  </p>\n);", "4:текст/в разметке"],
   ["loopBodySpanOf", "for (x of y) { a; }", "13-18"],
   ["loopBodySpanOf", "for (x of y) a(b);", "13-17"],
   ["loopBodySpanOf", "for (x) a)", "8-9"],
