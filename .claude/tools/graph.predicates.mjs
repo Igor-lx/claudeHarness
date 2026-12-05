@@ -4119,6 +4119,13 @@ const functionRangesOf = (bare) => {
   }
   return out;
 };
+/** Тела функций строкой `от-до` — для таблицы случаев: граница тела решает,
+ * какая проверка прикрывает запись. Мутации границы прежде выживали
+ * (`замыкание.1б`). */
+export const functionSpansOf = (bare) =>
+  functionRangesOf(bare)
+    .map(([from, to]) => from + "-" + to)
+    .join(SEP1);
 /** Место записи и проверки — самая внутренняя функция вокруг, а без неё —
  * объявление верхнего уровня. Прежде местом было только объявление, и две
  * функции в теле одного хука считались одним путём: проверка в одной
@@ -5797,6 +5804,18 @@ export const PREDICATE_CASES = [
   ["isHashCommentConfig", "README.md", false],
   ["isHashCommentConfig", "package.json", false],
   ["isHashCommentConfig", "vite.config.ts", false],
+  // Тело стрелки без пробела, блоком, выражением до конца текста, с запятой
+  // внутри скобок, массива и объекта и до запятой своего уровня; пустое тела
+  // не даёт.
+  ["functionSpansOf", "const f=()=>a+b;", "12-15"],
+  ["functionSpansOf", "function f() { a; b; }", "13-21"],
+  ["functionSpansOf", "const f = () => { a; b; };", "16-24"],
+  ["functionSpansOf", "const f = () => a", "16-17"],
+  ["functionSpansOf", "const f = () => [a, b];", "16-22"],
+  ["functionSpansOf", "const f = () => c ? { a, b } : d;", "16-32"],
+  ["functionSpansOf", "const f = () => a, g = 1;", "16-17"],
+  ["functionSpansOf", "const f = (x) => g(x, 1);", "17-24"],
+  ["functionSpansOf", "x => ;", ""],
   ["commentRunsOf", "const a = 1;", ""],
   ["commentRunsOf", "// три коротких слова", "line:1:3:1"],
   // ряд слитный: две строки подряд — один ряд, слова складываются
