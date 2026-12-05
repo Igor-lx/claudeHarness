@@ -4595,7 +4595,7 @@ const codeSignalsOf = (file, text, own) => {
     /\b(?:const|let|var)\s+([\w$]+)\s*(?::\s*boolean\s*)?=\s*(?:true|false)\b(?!\s*[&|?])/g,
     /(?<=[\s,({;])([\w$]+)\s*\??\s*:\s*boolean\b/g,
     // Поле класса с модификатором либо закрытое: `private loading = false`.
-    /(?<![\w$.])(?:private|public|protected|readonly|static)\s+(?:readonly\s+)?([\w$]+)\s*(?::\s*boolean\s*)?=\s*(?:true|false)\b/g,
+    /(?<![\w$.])(?:private|public|protected|readonly|static)\s+([\w$]+)\s*=\s*(?:true|false)\b/g,
     /(?<![\w$])#([\w$]+)\s*(?::\s*boolean\s*)?=\s*(?:true|false)\b/g,
     // Ссылка, которая держит булево: `const done = useRef(false)`.
     /\bconst\s+([\w$]+)\s*=\s*(?:React\s*\.\s*)?useRef\s*(?:<\s*boolean\s*>)?\s*\(\s*(?:true|false)\s*\)/g,
@@ -5118,8 +5118,7 @@ const codeSignalsOf = (file, text, own) => {
         const fields = /^\s*\{([^}]*)\}/.exec(part.text)?.[1] ?? "";
         return fields
           .split(",")
-          .map((x) => /^\s*(?:\.\.\.)?\s*([A-Za-z_$][\w$]*)/.exec(x.split(":").at(-1).split("=")[0])?.[1])
-          .filter((x) => x !== undefined);
+          .map((x) => /^\s*(?:\.\.\.)?\s*([A-Za-z_$][\w$]*)/.exec(x.split(":").at(-1).split("=")[0])?.[1]);
       }),
     );
     // Команда — ожидание отдельным оператором либо вызов, отброшенный `void`,
