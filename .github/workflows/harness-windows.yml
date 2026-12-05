@@ -76,6 +76,19 @@ jobs:
                     String(t.failureMessages[0] ?? "").slice(0, 1200).replace(/\s*\n\s*/g, " | "));
           ' "$RUNNER_TEMP/tests.json"
 
+      # Per-test limits are literals; the slowest durations show the margin left.
+      - name: Slowest tests, seconds
+        if: always()
+        run: |
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const all = r.testResults.flatMap((f) => f.assertionResults
+              .filter((t) => typeof t.duration === "number")
+              .map((t) => [t.duration, f.name.split(/[\\/]/).pop() + " > " + t.fullName]));
+            for (const [ms, name] of all.sort((a, b) => b[0] - a[0]).slice(0, 15))
+              console.log(Math.round(ms / 1000) + "s " + name);
+          ' "$RUNNER_TEMP/tests.json"
+
       - name: Knowledge-base check of the stand
         if: always()
         working-directory: ${{ runner.temp }}/wseat
