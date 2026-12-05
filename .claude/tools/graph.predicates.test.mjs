@@ -1104,6 +1104,14 @@ describe("словари модели свода без пустых запис�
     );
     expect(noChecks.map(([id]) => id)).toEqual([]);
   });
+
+  // Решение о формах в живом словаре сверял только `bar-hold` дочерним
+  // процессом, и пустая форма проходила набор этого модуля (`замыкание.1б`).
+  it("решение о формах каждого критерия записано по форме", () => {
+    const ids = Object.keys(vocabulary.BAR_FORMS);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.filter((id) => !/^(?:закрыто|форм: [1-9])/.test(vocabulary.barFormsOf(id)))).toEqual([]);
+  });
 });
 
 describe("рецепт без предмета по своему условию не прогоняется", () => {

@@ -824,6 +824,10 @@ const SAMPLES = [
   sample("U3", "prettier-ignore в разметке", "src/app/a.tsx", "export const Grid = () => (\n  // prettier-ignore\n  <table><tbody><tr><td>1</td><td>0</td></tr></tbody></table>\n);"),
   sample("U3", "stylelint-disable в листе", "src/app/a.css", "/* stylelint-disable-next-line selector-class-pattern */\n.shelf_item {\n  color: inherit;\n}"),
   sample("U3", "stylelint-disable в модуле scss", "src/components/Shelf/shelf.module.scss", "// stylelint-disable selector-class-pattern\n.shelf_item {\n  color: inherit;\n}"),
+  // Каждая запись обхода спрашивает оба критерия, и образец держит каждый
+  // критерий на каждой записи: снятый код одной из них прежде выживал (`замыкание.1б`).
+  sample("U3", "eslint-disable без причины в строке", "src/shared/a.ts", "export const traceShelf = (shelf: string): void => {\n  // eslint-disable-next-line no-console\n  console.info(shelf);\n};"),
+  sample("U2", "prettier-ignore в коде", "src/shared/a.ts", "// prettier-ignore\nexport const shelfGrid = [\n  1, 0,\n  0, 1,\n];"),
 ];
 
 describe("держатели спрашивают свой критерий на каждой форме", () => {
