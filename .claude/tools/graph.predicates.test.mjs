@@ -74,6 +74,33 @@ describe("словарь области", () => {
     expect(lists.filter((h) => h.mark === "без пустого").map((h) => h.line)).toEqual([3]);
   });
 
+  // Образец строки модели — то, что сессия читает о месте: сводка признаков
+  // его не печатает, и мутант, сузивший образец, выживал (`замыкание.1в`).
+  it.each([
+    ["src/a.ts", "export const w = (): number => window. innerWidth;", "раскладка", ["window. innerWidth"]],
+    ["src/a.ts", 'export const h = "50.25vh";', "раскладка", ["50.25vh"]],
+    ["src/a.ts", "/* stylelint-disable-next-line color-no-hex */\nexport const k = 1;", "исключение", ["stylelint-disable-next-line"]],
+    [
+      "src/a.ts",
+      "export const key = import.meta.env.VITE_SECRET_NAME;\nexport const other = process.env.REACT_APP_SECRET_NAME;",
+      "секрет",
+      ["import.meta.env.VITE_SECRET_NAME", "process.env.REACT_APP_SECRET_NAME"],
+    ],
+    ["src/a.ts", 'export const find = (): unknown => document.querySelector <HTMLElement>("p");', "документ", ["document.querySelector"]],
+    ["src/a.ts", 'type Mode = "list" | "grid";\nexport const f = (mode: Mode) => mode;', "режим", ['mode Mode = "list" "grid"']],
+    ["src/a.ts", "export const k = (x: number): void => {\n  console.log(x);\n};", "журнал", ["console.log"]],
+  ])("образец строки модели целиком: %s %j", (file, text, sort, samples) => {
+    const hits = vocabulary.signalsOf(file, text, { kind: "код", own: new Set() });
+    expect(hits.filter((h) => h.sort === sort).map((h) => h.sample)).toEqual(samples);
+  });
+
+  // Ряд решёток снимает все решётки начала строки, а не одну: иначе знак
+  // считался словом. Таблица случаев зовёт предикат одним доводом и решётки не
+  // доставала (`замыкание.1в`).
+  it("ряд решёток считает слова без решёток", () => {
+    expect(vocabulary.commentRunsOf("## two words", true)).toBe("line:1:2:1");
+  });
+
   // Регулярное выражение и форматтер на каждом шаге обхода — строка `G6`;
   // вне обхода строки нет. Свод `свод.2-3.1`, промах `G6`.
   it("регулярное выражение и форматтер в обходе названы аллокацией, вне обхода — нет", () => {
