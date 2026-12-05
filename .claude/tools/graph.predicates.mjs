@@ -4202,6 +4202,12 @@ const loopBodyOf = (bare, q) => {
   }
   return null;
 };
+/** Тело цикла строкой `от-до` после первой закрывающей скобки текста — для
+ * таблицы случаев (`замыкание.1в`). */
+export const loopBodySpanOf = (bare) => {
+  const body = loopBodyOf(bare, bare.indexOf(")"));
+  return body === null ? "" : body[0] + "-" + body[1];
+};
 const codeSignalsOf = (file, text, own) => {
   const bare = bareCodeOf(text);
   const plain = commentlessOf(text);
@@ -5816,6 +5822,14 @@ export const PREDICATE_CASES = [
   ["functionSpansOf", "const f = () => a, g = 1;", "16-17"],
   ["functionSpansOf", "const f = (x) => g(x, 1);", "17-24"],
   ["functionSpansOf", "x => ;", ""],
+  // Тело цикла блоком, оператором до точки с запятой и до скобки своего
+  // уровня, объектом в конце; пустое тело и конец текста тела не дают.
+  ["loopBodySpanOf", "for (x of y) { a; }", "13-18"],
+  ["loopBodySpanOf", "for (x of y) a(b);", "13-17"],
+  ["loopBodySpanOf", "for (x) a)", "8-9"],
+  ["loopBodySpanOf", "for (x))", ""],
+  ["loopBodySpanOf", "for (x) g = { a: 1 }", "8-20"],
+  ["loopBodySpanOf", "for (x)", ""],
   ["commentRunsOf", "const a = 1;", ""],
   ["commentRunsOf", "// три коротких слова", "line:1:3:1"],
   // ряд слитный: две строки подряд — один ряд, слова складываются
